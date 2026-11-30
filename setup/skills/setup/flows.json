@@ -355,8 +355,8 @@
       "soort": "pc",
       "geldt": "wa_opdrachten",
       "controle": "wa_opdrachten",
-      "actie": "Zet \"whatsapp_opdrachten\": true in ~/.claude/e3-shared.json en herstart WhatsApp-live. Daarna filtert de live-lezer na elk item zonder model (eigen berichten, één woord, emoji, media zonder tekst) en geeft wat overblijft per ronde aan Haiku via claude -p op het eigen abonnement (wa_opdracht.py, eigen proces). Een opdracht geeft meteen een pop-up: Start sessie (Claude Code maakt een concept, verstuurt nooit), Later (een uur) of Negeer. Vereist W1 ok, tools 2.29 en de claude-CLI aangemeld op het werkadres.",
-      "gebruiker": "Krijg je een pop-up 'WhatsApp-opdracht', kies dan Start sessie, Later of Negeer. De eerste sessie vraagt of je de map vertrouwt: kies ja (één keer). De sessie maakt enkel een concept; versturen doe je zelf.",
+      "actie": "Zet \"whatsapp_opdrachten\": true in ~/.claude/e3-shared.json en herstart WhatsApp-live. Daarna filtert de live-lezer na elk item zonder model (eigen berichten, één woord, emoji, media zonder tekst) en geeft wat overblijft per ronde aan Haiku via claude -p op het eigen abonnement (wa_opdracht.py, eigen proces). Een opdracht geeft meteen een pop-up: Start sessie (een sessie in de Claude desktop-app, in E3 - Finance met de klantendrive erbij, maakt een concept en verstuurt nooit), Later (een uur) of Negeer. Vereist W1 ok, tools 2.29 en de claude-CLI aangemeld op het werkadres.",
+      "gebruiker": "Krijg je rechtsonder een kaart 'WhatsApp · opdracht', kies dan Start sessie, Later of Negeer. Start sessie opent een sessie in de Claude desktop-app met de opdracht klaar; vraagt de app de eerste keer of je de map vertrouwt, kies dan ja. De sessie maakt enkel een concept; versturen doe je zelf.",
       "wie": "wizard"
     },
     {
