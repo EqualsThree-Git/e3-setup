@@ -6,7 +6,9 @@ Wat het moet aansluiten staat in ../flows.json, niet in dit script.
     python wizard.py checklist                                   eerste scherm: wie ben je en wat gebruik je (lokale pagina)
     python wizard.py controleer [--ini JDS] [--andere-pc]        stand per stap, JSON, schrijft niets
     python wizard.py doe STAP --ini JDS [--droog]                de automatische actie van een pc-stap
-    python wizard.py doe R2|V1 --ini JDS --ja [--inplannen]      wachter of E3 run inplannen (dienstregeling), enkel na een ja
+    python wizard.py doe R2 --ini JDS --ja [--inplannen]         de wachter inplannen (dienstregeling), enkel na een ja
+    python wizard.py doe V1 --ini JDS [--ja]                     E3 run: de instellingen van de cloudtaak tonen; met --ja de oude Windows-taak weg
+    python wizard.py doe A15 --ini JDS [--ja]                    persoonlijke inbox in My Drive; met --ja ook de oude inbox verhuizen
     python wizard.py doe B2 --ini JDS --ja                       oude bijlagen uit de root van My Drive naar de wachtrij, na een ja
     python wizard.py noteer SLEUTEL JSON --ini JDS [--droog]     wat Claude vaststelde (connector, taak, antwoord, test)
     python wizard.py wacht TEKST --ini JDS [--minuten 10]        wacht tot een testbestand in de inbox staat
@@ -185,11 +187,16 @@ def vul(tekst, m, ini, p, **extra):
          "webapp": m["webapp"] or "de webapp (de link staat in de config op E3 - Finance; eerst Google Drive voor desktop)",
          "beheerder": m["beheerder"], "uren": " en ".join(p.get("dossync_uren") or []),
          "connector": "de connector met een ✗", "ketting": ", ".join(plaud_ketting(m)) or "de ketting in Dossync › regels.json"}
-    if "{ochtend" in (tekst or "") or "{mailrun" in (tekst or ""):   # cloudtaken uit de dienstregeling (ritme 3)
-        for k in ("ochtend", "mailrun"):
-            u = uren(m, k)
-            w.update({k: taaknaam(m, k, ini), f"{k}_uren": " en ".join(uur_nl(x) for x in u),
-                      f"{k}_cron": cron(u)})
+    if any(f"{{{k}" in (tekst or "") for k in ("ochtend", "mailrun", "run")):   # cloudtaken uit de dienstregeling (ritme 2 en 3)
+        mc = taak_cron(m, "mailrun")
+        w.update({"ochtend": taaknaam(m, "ochtend", ini), "ochtend_uren": uren_nl(uren(m, "ochtend")),
+                  "ochtend_cron": taak_cron(m, "ochtend"),
+                  "mailrun": taaknaam(m, "mailrun", ini), "mailrun_uren": uren_nl(uren_van_cron(mc)), "mailrun_cron": mc,
+                  "mailrun_na_cron": zonder_eerste_uur(mc),
+                  "run": taaknaam(m, "run", ini), "run_uren": uren_nl(uren(m, "run")), "run_cron": taak_cron(m, "run"),
+                  "run_repo": dienst(m, "run").get("repository"), "run_connectors": ", ".join(dienst(m, "run").get("connectors") or []),
+                  "run_model": dienst(m, "run").get("model"), "run_prompt": RUN_PROMPT.format(ini=ini, mail=p.get("mail") or f"<werkadres van {ini}>"),
+                  "zomer": ZOMER})
     w.update(extra)
     return re.sub(r"\{(\w+)\}", lambda x: str(w.get(x.group(1), x.group(0))), tekst or "")
 
@@ -509,25 +516,115 @@ def c_transcript(m, ini, p, st):
 #            (de Geluidsrecorder verhuist er vanzelf naartoe), de gsm-map (My Drive\E3Brain persoonlijk\import gsm), de
 #            Plaud-toewijzing, elk uur de uurrun; hij houdt "E3 WhatsApp-live <INI>" en "E3 Later wachter" in leven en maakt
 #            na het uitschrijven meteen de samenvatting met claude -p (Sonnet) op de eigen aanmelding.
-#   ritme 2  "E3 run <INI>" (plan-verwerker.ps1) op werkdagen om 7u20 en 12u50: eerst Granola ophalen, dan de verwerker.
-#   WhatsApp de live-lezer "E3 WhatsApp-live <INI>" bij het aanmelden (wa_live.py), niet meer de uurlijkse sweep.
-# Alles gaat naar de lokale inbox Documents\E3 Inbox, nooit naar de gedeelde drive. Plaud: het token op elke laptop in de
+#            Sinds 30/11 haalt de wachter ook Granola op (granola.py, in zijn uurrun).
+#   ritme 2  "E3 run <INI>" is sinds 30/11 een cloudtaak op claude.ai (repository e3-dossync, connector Google Drive):
+#            geen Windows-taak meer (plan-verwerker.ps1 is weg; run-verwerker.ps1 blijft als terugval op vraag).
+#   WhatsApp de live-lezer "E3 WhatsApp-live <INI>" bij het aanmelden (wa_live.py), een item per bericht; de sweep is weg.
+# Alles gaat naar de persoonlijke inbox (My Drive > E3Brain persoonlijk > E3 Inbox, env E3_LOKALE_INBOX; een eigen Drive,
+# niet gedeeld), nooit naar de gedeelde drive. Audio blijft lokaal in Documents\Opnames E3. Plaud: het token op elke laptop in de
 # ketting uit Dossync › regels.json; de toewijzing zorgt dat niets dubbel binnenkomt. Elke laptoptaak laat een regel na in
 # Dossync › gezondheid › <INI>.json (stap H1).
 
 DIENST_MIN = {"tools": (2, 27), "dossync": (2, 11)}
 OPNAMEMAP = HOME / "Documents" / "Opnames E3"
-LOKALE_INBOX = pathlib.Path(os.environ.get("E3_LOKALE_INBOX") or HOME / "Documents" / "E3 Inbox")
+INBOX_ENV = "E3_LOKALE_INBOX"
+INBOX_SUB = ("inbox", "_verwerkt", "media", "_cloud")
+
+
+def my_kandidaten():
+    """De My Drive-mappen van alle stationsletters (met E3_DRIVE_ROOT enkel die ene root, voor tests)."""
+    if os.environ.get("E3_DRIVE_ROOT"):
+        roots = [pathlib.Path(os.environ["E3_DRIVE_ROOT"])]
+    else:
+        roots = [pathlib.Path(f"{letter}:\\") for letter in string.ascii_uppercase[2:]]
+    for r in roots:
+        for n in MY_NAMEN:
+            try:
+                if (r / n).is_dir():
+                    yield r / n
+            except OSError:
+                continue
+
+
+def inbox_root(my):
+    """De persoonlijke inbox: My Drive > E3Brain persoonlijk > E3 Inbox (sinds 30/11; een eigen Drive, niet gedeeld)."""
+    return my / "E3Brain persoonlijk" / "E3 Inbox" if my else None
+
+
+def oude_inbox():
+    return HOME / "Documents" / "E3 Inbox"
+
+
+def test_userenv():
+    """In tests (E3_HOME gezet) staan de omgevingsvariabelen van de gebruiker in een bestand, nooit in het register."""
+    return STAAT_DIR / "user-env-test.json" if os.environ.get("E3_HOME") else None
+
+
+def user_env(naam):
+    """De variabele op gebruikersniveau (HKCU\\Environment), ook als dit proces ze nog niet kent."""
+    t = test_userenv()
+    if t is not None:
+        return dic(lees_json(t, {})).get(naam)
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as k:
+            return str(winreg.QueryValueEx(k, naam)[0]) or None
+    except Exception:
+        return None
+
+
+def zet_user_env(naam, waarde):
+    """Zet de variabele blijvend voor de gebruiker (en meldt het aan Windows). Geeft (ok, detail)."""
+    t = test_userenv()
+    if t is not None:
+        d = dic(lees_json(t, {}))
+        d[naam] = str(waarde)
+        t.parent.mkdir(parents=True, exist_ok=True)
+        t.write_text(json.dumps(d), encoding="utf-8")
+        return True, "gezet (test)"
+    q = lambda x: str(x).replace("'", "''")
+    r = subprocess.run(["powershell", "-NoProfile", "-Command",
+                        f"[Environment]::SetEnvironmentVariable('{q(naam)}', '{q(waarde)}', 'User')"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+    return r.returncode == 0 and user_env(naam) == str(waarde), (r.stderr or "").strip()[:200]
+
+
+def lokale_inbox_bron():
+    """(pad, bron) van de persoonlijke inbox, zoals alle scripts ze zoeken: de omgevingsvariabele E3_LOKALE_INBOX (van het
+    proces, anders van de gebruiker), dan X:\\My Drive\\E3Brain persoonlijk\\E3 Inbox op de eerste drive waar E3Brain
+    persoonlijk staat (My Drive of Mijn Drive), dan Documents\\E3 Inbox. bron: omgevingsvariabele, drive of documents."""
+    v = os.environ.get(INBOX_ENV) or user_env(INBOX_ENV)
+    if v:
+        return pathlib.Path(v), "omgevingsvariabele"
+    for my in my_kandidaten():
+        if (my / "E3Brain persoonlijk").is_dir():
+            return inbox_root(my), "drive"
+    return oude_inbox(), "documents"
+
+
+def lokale_inbox():
+    return lokale_inbox_bron()[0]
 DIENST_STANDAARD = {   # enkel als dienstregeling.json niet zichtbaar is (nog geen Drive)
     "wachter": {"naam": "E3 Dossync opnames wachter <INI>",
-                "wanneer": "bij het aanmelden, elke 20 s; elk uur de uurrun (8u tot 21u); Plaud-lijst om de 5 min"},
-    "run": {"naam": "E3 run <INI>", "wanneer": "07:20 en 12:50 op werkdagen"},
+                "wanneer": "bij het aanmelden, elke 20 s; elk uur de uurrun met Granola (8u tot 21u); Plaud-lijst om de 5 min"},
+    "run": {"naam": "E3 run <INI>", "wanneer": "07:30, 10:30, 12:30, 15:30 en 17:30 op werkdagen",
+            "connectors": ["Google Drive"], "repository": "EqualsThree-Git/e3-dossync", "model": "Sonnet"},
     "whatsapp-live": {"naam": "E3 WhatsApp-live <INI>",
-                      "wanneer": "bij het aanmelden, bij elk nieuw bericht, vangnet elke minuut; items elk uur"},
-    "ochtend": {"naam": "E3 ochtend <INI>", "wanneer": "07:00 op werkdagen"},
-    "mailrun": {"naam": "E3 Dossync mailrun <INI>", "wanneer": "12:00 en 16:00 op werkdagen"},
+                      "wanneer": "bij het aanmelden, bij elk nieuw bericht, vangnet elke minuut; item meteen (per chat per ronde)"},
+    "ochtend": {"naam": "E3 ochtend <INI>", "wanneer": "05:00 de mailrun, 05:30 de briefing, op werkdagen"},
+    "mailrun": {"naam": "E3 Dossync mailrun <INI>", "wanneer": "12:00 en 16:00 op werkdagen (05:00 zit in E3 ochtend)"},
 }
-OUDE_TAKEN = {"wachter": ["E3 Dossync opnames <INI>"], "run": ["E3 Dossync verwerker"], "whatsapp-live": ["E3 WhatsApp-sweep <INI>"]}
+# E3 run is sinds 30/11 een cloudtaak: de Windows-taak "E3 run <INI>" is dus zelf een oude taak geworden.
+OUDE_TAKEN = {"wachter": ["E3 Dossync opnames <INI>"], "run": ["E3 run <INI>", "E3 Dossync verwerker"],
+              "whatsapp-live": ["E3 WhatsApp-sweep <INI>"]}
+ZOMER = "De cron staat in UTC en de uren zijn Brusselse wintertijd: in de zomer (UTC+2) een uur minder in de cron."
+RUN_PROMPT = """E3 run voor {ini}. Initialen: {ini}. Mailadres: {mail}. Dit is een echte run.
+
+Lees dossync/skills/verwerker/CLOUD.md en volg het stap voor stap, met SKILL.md in dezelfde map voor alles wat daar niet anders staat.
+
+Schrijf niets in E3CRM buiten verwerker.py leg-neer --direct en feedback-verwerk. Werkt de Drive-connector of E3CRM niet, stop dan en begin het laatste bericht met ONVOLLEDIG: en de reden in een zin.
+
+Sluit af met de samenvatting uit CLOUD.md, in het Nederlands."""
 DIENST_STAP = {"wachter": "R2", "run": "V1", "whatsapp-live": "W2"}
 
 
@@ -544,22 +641,59 @@ def taaknaam(m, id_, ini):
 
 
 def uren(m, id_):
-    """De kloktijden uit 'wanneer' van de dienstregeling, bv. ['07:20', '12:50']."""
+    """De kloktijden uit 'wanneer' van de dienstregeling, bv. ['07:30', '10:30']."""
     return re.findall(r"\b\d{1,2}:\d{2}\b", str(dienst(m, id_).get("wanneer") or "").split("(")[0])
 
 
-def cron(tijden):
-    """['12:00', '16:00'] -> '0 12,16 * * 1-5' (werkdagen, Brusselse tijd); gelijke minuten verondersteld."""
+def cron_utc(tijden):
+    """['12:00', '16:00'] (Brusselse wintertijd) -> '0 11,15 * * 1-5' (werkdagen, UTC, zoals een routine op claude.ai het wil);
+    gelijke minuten verondersteld."""
     if not tijden:
         return ""
     mins = {x.split(":")[1].lstrip("0") or "0" for x in tijden}
-    return f"{'/'.join(sorted(mins))} {','.join(str(int(x.split(':')[0])) for x in tijden)} * * 1-5"
+    return f"{'/'.join(sorted(mins))} {','.join(str((int(x.split(':')[0]) - 1) % 24) for x in tijden)} * * 1-5"
+
+
+def cron_veld(tekst):
+    """De eerste vijf velden van een cron in de dienstregeling ('0 4,11,15 * * 1-5 (één routine ...)'), of ''."""
+    mm = re.match(r"\s*([\d*/,\-]+ [\d*/,\-]+ \* \* [\d*/,\-]+)", str(tekst or ""))
+    return mm.group(1) if mm else ""
+
+
+def uren_van_cron(c):
+    """'0 4,11,15 * * 1-5' (UTC) -> ['05:00', '12:00', '16:00'] (Brusselse wintertijd)."""
+    v = (c or "").split()
+    if len(v) < 2:
+        return []
+    return [f"{(int(h) + 1) % 24:02d}:{int(v[0]):02d}" for h in v[1].split(",") if h.isdigit() and v[0].isdigit()]
+
+
+def taak_cron(m, id_):
+    """De cron (UTC) van een cloudtaak: uit de dienstregeling, anders uit de uren."""
+    d = dienst(m, id_)
+    if id_ == "mailrun":   # één routine voor de mailrun van 5u, 12u en 16u zolang de briefing er niet in zit
+        return cron_veld(d.get("cron_samen")) or cron_utc(uren(m, "ochtend")[:1] + uren(m, "mailrun"))
+    return cron_veld(d.get("cron")) or cron_utc(uren(m, id_)[:1] if id_ == "ochtend" else uren(m, id_))
+
+
+def zonder_eerste_uur(c):
+    """'0 4,11,15 * * 1-5' -> '0 11,15 * * 1-5' (de mailrun zonder de ronde die E3 ochtend overneemt)."""
+    v = c.split()
+    if len(v) >= 2 and "," in v[1]:
+        v[1] = ",".join(v[1].split(",")[1:])
+    return " ".join(v)
 
 
 def uur_nl(x):
     """'07:00' -> '7u', '12:50' -> '12u50'."""
     h, mm = x.split(":")
     return f"{int(h)}u{'' if mm == '00' else mm}"
+
+
+def uren_nl(tijden):
+    """['05:00', '12:00', '16:00'] -> '5u, 12u en 16u'."""
+    t = [uur_nl(x) for x in tijden]
+    return t[0] if len(t) == 1 else ", ".join(t[:-1]) + " en " + t[-1] if t else ""
 
 
 BUFFER = {}
@@ -609,7 +743,42 @@ def nakijk(id_):
     return c
 
 
+def oude_run_taken(m, ini):
+    """De Windows-taken van E3 run die weg moeten: 'E3 run <INI>' zelf (sinds 30/11 een cloudtaak) en de oude verwerker."""
+    return [x.replace("<INI>", ini) for x in OUDE_TAKEN["run"]]
+
+
+def nakijk_run(m, ini, p, st):
+    """E3 run is een cloudtaak (Claude kijkt ze na): hier enkel dat er geen Windows-taak meer voor staat."""
+    taken = taken_in_planner(oude_run_taken(m, ini))
+    if taken:
+        return False, (f"de Windows-taak {', '.join(taken)} staat er nog, maar E3 run draait in de cloud: doe V1, dat toont ze "
+                       f"en verwijdert ze na een ja")
+    return True, "geen Windows-taak voor E3 run meer"
+
+
+def lokaal_e3():
+    return pathlib.Path(os.environ.get("LOCALAPPDATA") or HOME / "AppData" / "Local") / "E3"
+
+
+def oude_sweep(ini):
+    """(taken, starter) van de oude WhatsApp-sweep die er nog staan; de sweep (wa_lezer.py sweep) is weg."""
+    naam = OUDE_TAKEN["whatsapp-live"][0].replace("<INI>", ini)
+    starter = lokaal_e3() / "whatsapp-sweep.py"
+    return list(taken_in_planner([naam])), (starter if starter.is_file() else None)
+
+
+def nakijk_whatsapp(m, ini, p, st):
+    ok, detail = nakijk("whatsapp-live")(m, ini, p, st)
+    starter = oude_sweep(ini)[1]
+    if ok and starter:
+        return False, f"{detail}, maar de starter van de oude sweep staat er nog ({starter}): doe W2, dat vraagt of hij weg mag"
+    return ok, detail
+
+
 NAKIJKEN = {k: nakijk(k) for k in DIENST_STAP}   # enkel de laptoptaken; de cloudtaken kijkt Claude na
+NAKIJKEN["run"] = nakijk_run                     # E3 run: geen Windows-taak meer
+NAKIJKEN["whatsapp-live"] = nakijk_whatsapp
 
 
 def versie(naam):
@@ -1233,7 +1402,7 @@ def verwerker_kent(adres):
 
 PC = {"programmas": c_programmas, "github": c_github, "mappen": c_mappen, "teaminstructies": c_teaminstructies, "e3crm": c_e3crm, "sleutel": c_sleutel, "laptop": c_laptop, "plugins": c_plugins, "rechten": c_rechten, "profiel": c_profiel, "webapp": c_webapp,
       "bijlagen": c_bijlagen, "transcript": c_transcript, "whatsapp": c_whatsapp, "publiek": c_publiek, "plaud": c_plaud, "gezondheid": c_gezondheid,
-      "wachtrij_oud": c_wachtrij_oud}
+      "wachtrij_oud": c_wachtrij_oud, "inbox": lambda *a: c_inbox(*a)}   # c_inbox staat verderop bij A15
 
 
 def c_notitie(stap, st):
@@ -1294,7 +1463,10 @@ def controleer(m, ini, andere_pc=False):
                         ok2, detail2 = NAKIJKEN[s["nakijken"]](m, ini, p, st)
                     except Exception as e:
                         ok2, detail2 = False, f"nakijken faalde: {e}"
-                    if ok:
+                    if s.get("cloud"):    # cloudtaak (V1): nakijken is enkel dat de oude Windows-taak weg is
+                        if ok and not ok2:
+                            ok, detail, verdwenen = False, detail2, True
+                    elif ok:
                         ok, detail = ok2, detail2
                         verdwenen = not ok2   # ingepland maar nu weg: fout tonen, ook als de flow in proef staat
                     elif ok2:                 # al ingepland buiten de wizard om (met de hand of een vorige versie)
@@ -1585,9 +1757,9 @@ runpy.run_path(lezer, run_name="__main__")
 '''
 
 
-def wa_live_ps(naam, oud, pythonw, starter):
+def wa_live_ps(naam, pythonw, starter):
     """PowerShell die 'E3 WhatsApp-live <INI>' maakt: bij het aanmelden, blijft draaien, herstart na een crash, verborgen,
-    één tegelijk. Verwijdert de oude uurlijkse sweep en start de taak meteen."""
+    één tegelijk, en de taak meteen start. De oude sweep haalt a_whatsapp_live pas weg na een ja."""
     q = lambda s: str(s).replace("'", "''")
     return (f"$a = New-ScheduledTaskAction -Execute '{q(pythonw)}' -Argument '-I \"{q(starter)}\"'; "
             "$t = New-ScheduledTaskTrigger -AtLogOn -User \"$env:USERDOMAIN\\$env:USERNAME\"; "
@@ -1597,9 +1769,7 @@ def wa_live_ps(naam, oud, pythonw, starter):
             "$p = New-ScheduledTaskPrincipal -UserId \"$env:USERDOMAIN\\$env:USERNAME\" -LogonType Interactive -RunLevel Limited; "
             f"Register-ScheduledTask -TaskName '{q(naam)}' -Action $a -Trigger $t -Settings $s -Principal $p -Force "
             "-Description 'Equals Three: WhatsApp-live leest de chats in de lijst Equals Three uit het geheugen van WhatsApp Web, "
-            "opent nooit een chat en zet items in de lokale inbox Documents\\E3 Inbox. Zonder model (dienstregeling, ritme 1).' | Out-Null; "
-            f"if (Get-ScheduledTask -TaskName '{q(oud)}' -ErrorAction SilentlyContinue) {{ "
-            f"Unregister-ScheduledTask -TaskName '{q(oud)}' -Confirm:$false; 'verwijderd: {q(oud)}' }}; "
+            "opent nooit een chat en zet per bericht een item in de persoonlijke inbox (E3_LOKALE_INBOX). Zonder model (dienstregeling, ritme 1).' | Out-Null; "
             f"Start-ScheduledTask -TaskName '{q(naam)}'; '{q(naam)}: ' + [string](Get-ScheduledTask -TaskName '{q(naam)}').State")
 
 
@@ -1618,13 +1788,52 @@ def noteer_taak(ini, st, notitie, ok, detail):
     bewaar_staat(ini, {"taak": taken}, False)
 
 
+def verwijder_taak(naam):
+    """Haalt een Windows-taak weg. Met E3_TAKEN (tests) gebeurt er nooit iets echts. Geeft (ok, detail)."""
+    if os.environ.get("E3_TAKEN") is not None:
+        return True, ""
+    q = naam.replace("'", "''")
+    r = subprocess.run(["powershell", "-NoProfile", "-Command", f"Unregister-ScheduledTask -TaskName '{q}' -Confirm:$false"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+    return r.returncode == 0, (r.stderr or r.stdout).strip()[:150]
+
+
+def sweep_opruimen(ini, droog):
+    """De oude WhatsApp-sweep (taak 'E3 WhatsApp-sweep <INI>' en starter whatsapp-sweep.py) is weg. Staat ze er nog, dan toont
+    dit ze en haalt ze pas weg na een ja (--ja)."""
+    taken, starter = oude_sweep(ini)
+    if not taken and not starter:
+        return []
+    wat = ([f"taak '{x}'" for x in taken] + ([f"starter {starter}"] if starter else []))
+    lijst = " en ".join(wat)
+    if droog:
+        return [f"zou na een ja de oude WhatsApp-sweep verwijderen: {lijst}"]
+    if not JA:
+        return [f"VRAAG: mag ik de oude WhatsApp-sweep verwijderen ({lijst})? WhatsApp-live vervangt hem. Na ja: wizard.py doe W2 --ja"]
+    uit = []
+    for t in taken:
+        ok, detail = verwijder_taak(t)
+        uit.append(f"verwijderd: {t}" if ok else f"verwijderen mislukt: {t} ({detail})")
+    if starter:
+        try:
+            starter.unlink()
+            uit.append(f"verwijderd: {starter}")
+        except OSError as e:
+            uit.append(f"verwijderen mislukt: {starter} ({e.__class__.__name__})")
+    return uit
+
+
 def a_whatsapp_live(m, ini, p, st, droog):
     """W2: de live-lezer als Windows-taak 'E3 WhatsApp-live <INI>' (bij het aanmelden, blijft draaien; de wachter houdt
-    hem in leven). Vervangt de uurlijkse sweep. Bij een flow in proef enkel voorbereiden, tenzij --inplannen (de tester)."""
+    hem in leven). De sweep is weg: een oude sweep-taak of -starter gaat pas weg na een ja (--ja). Bij een flow in proef
+    enkel voorbereiden, tenzij --inplannen (de tester)."""
     naam = taaknaam(m, "whatsapp-live", ini)
-    ok, detail = NAKIJKEN["whatsapp-live"](m, ini, p, st)
-    if ok:
-        return al_ingepland(ini, st, "whatsapp", detail, droog)
+    if naam in taken_in_planner([naam]):         # de lezer staat er al: enkel nog de oude sweep opruimen
+        ok, detail = nakijk("whatsapp-live")(m, ini, p, st)
+        uit = sweep_opruimen(ini, droog)
+        if not oude_sweep(ini)[0] and not oude_sweep(ini)[1]:
+            return al_ingepland(ini, st, "whatsapp", detail, droog) + uit
+        return uit
     if not dic(st.get("whatsapp")).get("ok"):
         return ["lezer nog niet gekoppeld of lijst Equals Three ontbreekt: eerst W1"]
     sk = whatsapp_skill()
@@ -1634,15 +1843,14 @@ def a_whatsapp_live(m, ini, p, st, droog):
     pythonw = pathlib.Path(sys.executable).with_name("pythonw.exe")
     if not pythonw.exists():
         nodig.append(f"pythonw.exe niet gevonden naast {sys.executable}")
-    starter = pathlib.Path(os.environ.get("LOCALAPPDATA") or HOME / "AppData" / "Local") / "E3" / "whatsapp-live.py"
-    oud = OUDE_TAKEN["whatsapp-live"][0].replace("<INI>", ini)
-    cmd = wa_live_ps(naam, oud, pythonw, starter)
+    starter = lokaal_e3() / "whatsapp-live.py"
+    cmd = wa_live_ps(naam, pythonw, starter)
     plannen = vrijgave(m, {"flow": "07"})[0] == "vrij" or INPLANNEN
     if droog:
         return [f"zou nakijken: {x}" for x in nodig] + [
             f"zou {starter} schrijven (zoekt bij elke start de nieuwste whatsapp-skill{', nu ' + str(sk) if sk else ''})",
             f"zou de taak '{naam}' ({dienst(m, 'whatsapp-live').get('wanneer')}) "
-            f"{'inplannen' if plannen else 'voorbereiden, niet inplannen (flow in proef)'} en de oude '{oud}' verwijderen"]
+            f"{'inplannen' if plannen else 'voorbereiden, niet inplannen (flow in proef)'}"] + sweep_opruimen(ini, droog)
     if nodig:
         return nodig
     starter.parent.mkdir(parents=True, exist_ok=True)
@@ -1653,10 +1861,10 @@ def a_whatsapp_live(m, ini, p, st, droog):
     r = subprocess.run(["powershell", "-NoProfile", "-Command", cmd], capture_output=True, text=True,
                        encoding="utf-8", errors="replace", timeout=60)
     ok = r.returncode == 0 and naam in (r.stdout or "")
-    detail = (f"Windows-taak '{naam}' bij het aanmelden, gestart" + ("; oude sweep verwijderd" if "verwijderd" in r.stdout else "")
+    detail = (f"Windows-taak '{naam}' bij het aanmelden, gestart"
               if ok else f"taak maken mislukt: {(r.stderr or r.stdout).strip()[:200]}")
     noteer_taak(ini, st, "whatsapp", ok, detail)
-    return uit + [detail]
+    return uit + [detail] + sweep_opruimen(ini, droog)
 
 
 def a_plaud(m, ini, p, st, droog):
@@ -1709,7 +1917,7 @@ def ps_arg(v):
 
 def plan_taak(m, ini, st, id_, notitie, nodig, ps1, args, wat, droog):
     """Gemeen deel van R2 en V1: vereisten, droog, proef, de vraag, en pas na --ja het PowerShell-script van dossync.
-    Met -Command (niet -File), zodat een lijst als -Uren '07:20','12:50' als lijst aankomt."""
+    Met -Command (niet -File), zodat een lijst als -Uren '07:30','10:30' als lijst aankomt."""
     naam = taaknaam(m, id_, ini)
     stap = DIENST_STAP[id_]
     oproep = f"& {ps_arg(ps1)}" + "".join(f" -{k} {ps_arg(v)}" for k, v in args)
@@ -1757,41 +1965,201 @@ def a_opnames(m, ini, p, st, droog):
         nodig.append("plan-opnames.ps1 niet gevonden: eerst A3 (dossync 2.11 of later)")
     wat = (f"de wachter '{naam}' ({dienst(m, 'wachter').get('wanneer')}; en om 8u als vangnet): bij elke nieuwe opname "
            f"in Documents\\Opnames E3 van meer dan 10 s een pop-up (Transcriberen, Wacht op run of Negeer; na 15 s zonder "
-           f"keuze Wacht op run), de gsm-map, Plaud en elk uur de uurrun; hij houdt WhatsApp-live en Later in leven en maakt "
-           f"na het uitschrijven de samenvatting met claude -p; alles naar de lokale inbox Documents\\E3 Inbox, enkel als "
-           f"de gebruiker aangemeld is. De oude uurtaak verdwijnt")
+           f"keuze Wacht op run), de gsm-map, Plaud en de uurrun met Granola (granola.py); hij houdt WhatsApp-live en "
+           f"Later in leven en maakt na het uitschrijven de samenvatting met claude -p; alles naar de persoonlijke inbox "
+           f"(My Drive › E3Brain persoonlijk › E3 Inbox, zie A15), enkel als de gebruiker aangemeld is. De oude uurtaak verdwijnt")
     return plan_taak(m, ini, st, "wachter", "opnames", nodig, ps1, [("Ini", ini), ("Sinds", NU.date().isoformat())], wat, droog)
 
 
-def a_run(m, ini, p, st, droog):
-    """V1 (en G1): 'E3 run <INI>' (dienstregeling, ritme 2) via plan-verwerker.ps1 -Ini <INI> -Uren <uit de
-    dienstregeling>: eerst Granola ophalen, dan /dossync:verwerker. Draait claude -p: de CLI moet op het werkadres
-    aangemeld zijn. Pas na een ja (--ja) inplannen."""
-    naam = taaknaam(m, "run", ini)
-    ok, detail = NAKIJKEN["run"](m, ini, p, st)
-    if ok:
-        return al_ingepland(ini, st, "run", detail, droog)
-    nodig = te_oud({"dossync": DIENST_MIN["dossync"]})
-    if not all(e3crm_toegang()):
-        nodig.append("eerst A7: geen E3CRM-toegang op deze laptop (de verwerker leest E3CRM)")
-    nodig += claude_vereiste(p, "E3 run (Granola en de verwerker)")
-    sc = dossync_scripts("verwerker")
-    ps1 = sc / "plan-verwerker.ps1" if sc else None
-    if not ps1 or not ps1.is_file():
-        nodig.append("plan-verwerker.ps1 niet gevonden: eerst A3 (dossync 2.11 of later)")
+def run_instellingen(m, ini, p, st):
+    """De exacte instellingen van de cloudtaak 'E3 run <INI>' (dienstregeling, ritme 2), zoals Claude ze aan de gebruiker toont."""
+    d = dienst(m, "run")
     u = uren(m, "run")
-    wat = (f"de taak '{naam}' (op werkdagen om {' en '.join(u) or '07:20 en 12:50'}: eerst Granola ophalen, dan "
-           f"/dossync:verwerker met claude -p op {p.get('mail')}; leest de lokale inbox Documents\\E3 Inbox en de gedeelde "
-           f"inbox en zet enkel wat relevant is in E3 Daily; lokale transcripten en chats verlaten de laptop nooit letterlijk). "
-           f"De oude taak 'E3 Dossync verwerker' verdwijnt")
-    return plan_taak(m, ini, st, "run", "run", nodig, ps1, [("Ini", ini)] + ([("Uren", u)] if u else []), wat, droog)
+    return {"naam": taaknaam(m, "run", ini), "repository": d.get("repository") or "EqualsThree-Git/e3-dossync",
+            "connectors": d.get("connectors") or ["Google Drive"],
+            "omgeving": dic(st.get("sleutel_cloud")).get("omgeving") or "de persoonlijke omgeving uit A11 (E3CRM-cloudsleutel)",
+            "model": d.get("model") or "Sonnet", "dagen": "werkdagen (maandag tot vrijdag)",
+            "uren": f"{uren_nl(u)} (Brusselse tijd)", "cron": taak_cron(m, "run"), "zomer": ZOMER,
+            "prompt": RUN_PROMPT.format(ini=ini, mail=p.get("mail") or f"<werkadres van {ini}>")}
+
+
+def run_blok(i):
+    return "\n".join([f"naam: {i['naam']}", f"repository: {i['repository']}", f"connectors: {', '.join(i['connectors'])} (enkel die)",
+                      f"omgeving: {i['omgeving']}", f"model: {i['model']}", f"dagen: {i['dagen']}", f"uren: {i['uren']}",
+                      f"cron: {i['cron']}  ({i['zomer']})", "prompt:", i["prompt"]])
+
+
+def a_run(m, ini, p, st, droog):
+    """V1: E3 run is sinds 30/11 een cloudtaak (geen Windows-taak, geen plan-verwerker.ps1 meer). Dit toont de exacte
+    instellingen voor Claude (schedule-skill, pas na een ja van de gebruiker; maakt de routine dus niet zelf aan) en
+    ruimt een oude Windows-taak 'E3 run <INI>' op, pas na een ja (--ja)."""
+    i = run_instellingen(m, ini, p, st)
+    nodig = []
+    if not dic(st.get("github_cloud")).get("ok"):
+        nodig.append("eerst A13: GitHub op claude.ai (voor de repository e3-dossync)")
+    if not dic(st.get("sleutel_cloud")).get("ok"):
+        nodig.append("eerst A11: de persoonlijke omgeving met de E3CRM-cloudsleutel")
+    uit = nodig + [
+        "CLAUDE: toon deze instellingen in een kopieerbaar blok en maak de routine pas na een ja van de gebruiker aan (schedule-skill / RemoteTrigger); "
+        "kijk daarna zelf na dat ze bestaat, doe Run now één keer (de samenvatting mag niet met ONVOLLEDIG beginnen) en noteer: "
+        f"wizard.py noteer taak.run ok=true \"detail=<één zin>\" --ini {ini}",
+        run_blok(i)]
+    oud = list(taken_in_planner(oude_run_taken(m, ini)))
+    if oud:
+        lijst = ", ".join(f"'{x}'" for x in oud)
+        if droog:
+            uit.append(f"zou na een ja de oude Windows-taak verwijderen: {lijst} (run-verwerker.ps1 blijft als terugval)")
+        elif not JA:
+            uit.append(f"VRAAG: mag ik de oude Windows-taak {lijst} verwijderen? E3 run draait nu in de cloud; run-verwerker.ps1 blijft "
+                       f"als terugval op vraag. Na ja: wizard.py doe V1 --ja")
+        else:
+            for t in oud:
+                ok, detail = verwijder_taak(t)
+                uit.append(f"verwijderd: {t}" if ok else f"verwijderen mislukt: {t} ({detail})")
+    return uit
+
+
+# ---------- A15 persoonlijke inbox (30/11): My Drive > E3Brain persoonlijk > E3 Inbox, env E3_LOKALE_INBOX ----------
+
+HERSTART_TAKEN = ("wachter", "whatsapp-live")   # de taken die het pad lezen
+
+
+def oude_inbox_bestanden():
+    o = oude_inbox()
+    return sorted(f for f in o.rglob("*") if f.is_file()) if o.is_dir() else []
+
+
+def c_inbox(m, ini, p, st):
+    """A15: waar staat de persoonlijke inbox, is E3_LOKALE_INBOX gezet en staat er niets meer in Documents\\E3 Inbox?"""
+    root, bron = lokale_inbox_bron()
+    env = user_env(INBOX_ENV)
+    uitleg = {"omgevingsvariabele": "via E3_LOKALE_INBOX", "drive": "gevonden op My Drive, variabele niet gezet",
+              "documents": "terugval op Documents"}[bron]
+    delen, ok = [f"persoonlijke inbox: {root} ({uitleg})"], True
+    if env:
+        delen.append(f"{INBOX_ENV} is gezet (gebruiker)")
+    else:
+        delen.append(f"{INBOX_ENV} is niet gezet" + (" (enkel in dit proces)" if os.environ.get(INBOX_ENV) else ""))
+        ok = False
+    if bron == "documents":
+        delen.append("My Drive › E3Brain persoonlijk niet gevonden: eerst A2 en A14")
+        ok = False
+    else:
+        mis = [x for x in INBOX_SUB if not (root / x).is_dir()]
+        if mis:
+            delen.append("submappen ontbreken: " + ", ".join(mis))
+            ok = False
+        verwacht = inbox_root(drives()[0])
+        if env and verwacht and os.path.normcase(os.path.normpath(env)) != os.path.normcase(os.path.normpath(str(verwacht))):
+            delen.append(f"wijkt af van My Drive ({verwacht})")
+            ok = False
+    oud = oude_inbox_bestanden() if oude_inbox() != root else []
+    if oud:
+        delen.append(f"nog {len(oud)} bestanden in {oude_inbox()}: doe A15")
+        ok = False
+    return ok, "; ".join(delen)
+
+
+def verhuis_inbox(oud, nieuw):
+    """Verhuist alle bestanden uit de oude inbox naar de nieuwe, nooit overschrijven: bij een naamsbotsing blijven beide
+    (de verhuisde krijgt ' (oude inbox)' achter de naam). Geeft (verplaatst, dubbel, mislukt)."""
+    n = d = fout = 0
+    for f in sorted(x for x in oud.rglob("*") if x.is_file()):
+        doel = nieuw / f.relative_to(oud)
+        doel.parent.mkdir(parents=True, exist_ok=True)
+        if doel.exists():
+            d += 1
+            i = 1
+            while doel.exists():
+                doel = doel.with_name(f"{f.stem} (oude inbox{'' if i == 1 else ' ' + str(i)}){f.suffix}")
+                i += 1
+        try:
+            shutil.move(str(f), str(doel))
+            n += 1
+        except OSError:
+            fout += 1
+    for map_ in sorted((x for x in oud.rglob("*") if x.is_dir()), key=lambda x: len(x.parts), reverse=True):
+        try:
+            map_.rmdir()
+        except OSError:
+            pass
+    try:
+        oud.rmdir()
+    except OSError:
+        pass
+    return n, d, fout
+
+
+def herstart_taken(m, ini, droog):
+    """Stopt en start de taken die het pad lezen (de wachter en WhatsApp-live) opnieuw, zodat ze de variabele oppikken."""
+    namen = [taaknaam(m, k, ini) for k in HERSTART_TAKEN]
+    bestaan = [n for n in namen if n in taken_in_planner(namen)]
+    if not bestaan:
+        return ["geen taak om te herstarten (de wachter en WhatsApp-live staan er nog niet)"]
+    if droog or os.environ.get("E3_TAKEN") is not None:   # E3_TAKEN: tests, nooit echt herstarten
+        return [f"zou herstarten: {', '.join(bestaan)}"]
+    uit = []
+    for n in bestaan:
+        q = n.replace("'", "''")
+        r = subprocess.run(["powershell", "-NoProfile", "-Command",
+                            f"Stop-ScheduledTask -TaskName '{q}' -ErrorAction SilentlyContinue; Start-ScheduledTask -TaskName '{q}'"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+        uit.append(f"herstart: {n}" if r.returncode == 0 else f"herstarten mislukt: {n} ({(r.stderr or r.stdout).strip()[:150]})")
+    return uit
+
+
+def a_inbox(m, ini, p, st, droog):
+    """A15: maakt My Drive › E3Brain persoonlijk › E3 Inbox met inbox, _verwerkt, media en _cloud, zet E3_LOKALE_INBOX
+    (blijvend, voor de gebruiker), verhuist na een ja (--ja) wat in Documents\\E3 Inbox staat en herstart de taken die het pad lezen."""
+    my, _ = drives()
+    root = inbox_root(my)
+    if not root:
+        return ["My Drive niet zichtbaar (eerst A2)"]
+    uit = []
+    mis = [x for x in INBOX_SUB if not (root / x).is_dir()]
+    if mis:
+        if droog:
+            uit.append(f"zou aanmaken in {root}: {', '.join(mis)}")
+        else:
+            for x in mis:
+                (root / x).mkdir(parents=True, exist_ok=True)
+            uit.append(f"aangemaakt in {root}: {', '.join(mis)}")
+    veranderd = False
+    if user_env(INBOX_ENV) != str(root):
+        if droog:
+            uit.append(f"zou {INBOX_ENV} voor de gebruiker zetten op {root}")
+        else:
+            ok, detail = zet_user_env(INBOX_ENV, str(root))
+            uit.append(f"{INBOX_ENV} gezet op {root}" if ok else f"{INBOX_ENV} zetten mislukt: {detail}")
+            veranderd = ok
+    oud = oude_inbox_bestanden() if oude_inbox() != root else []
+    wacht_op_ja = False
+    if oud:
+        namen = [str(f.relative_to(oude_inbox())) for f in oud]
+        lijst = "; ".join(namen[:12]) + (f"; en nog {len(namen) - 12}" if len(namen) > 12 else "")
+        if droog:
+            uit.append(f"zou na een ja {len(oud)} bestanden uit {oude_inbox()} naar {root} verhuizen (nooit overschrijven): {lijst}")
+        elif not JA:
+            wacht_op_ja = True
+            uit.append(f"VRAAG: mag ik de {len(oud)} bestanden uit {oude_inbox()} naar {root} verhuizen (nooit overschrijven, "
+                       f"bij een naamsbotsing blijven beide)? {lijst}. Na ja: wizard.py doe A15 --ja")
+        else:
+            n, d, fout = verhuis_inbox(oude_inbox(), root)
+            uit.append(f"{n} bestanden verhuisd naar {root}" + (f", {d} met dezelfde naam apart bewaard" if d else "")
+                       + (f", {fout} niet verplaatst (in gebruik?)" if fout else ""))
+            veranderd = veranderd or n > 0
+    if wacht_op_ja:
+        uit.append("de taken herstarten pas na de verhuizing, zodat de wachter niets mist")
+    elif veranderd or droog:
+        uit += herstart_taken(m, ini, droog)
+    return uit
 
 
 INPLANNEN = False
 JA = False
 
 ACTIES = {"A0": a_programmas, "A14": a_mappen, "A9": a_teaminstructies, "A7": a_e3crm, "A10": a_sleutel, "A11": a_sleutel_cloud, "A2": a_laptop, "A3": a_plugins, "A5": a_rechten, "A6": a_profiel, "R1": a_transcript,
-          "W1": a_whatsapp, "W2": a_whatsapp_live, "P1": a_plaud, "R2": a_opnames, "V1": a_run, "G1": a_run, "B2": a_verhuis}
+          "W1": a_whatsapp, "W2": a_whatsapp_live, "P1": a_plaud, "R2": a_opnames, "V1": a_run, "G1": a_opnames, "B2": a_verhuis, "A15": a_inbox}
 
 
 def doe(m, ini, stap_id, droog):
@@ -1892,7 +2260,7 @@ def inboxen(m):
     gedeeld = pad(m, "inbox")
     if gedeeld:
         uit.append((gedeeld, pad(m, "verwerkt_test")))
-    uit.append((LOKALE_INBOX / "inbox", LOKALE_INBOX / "_verwerkt" / "setup-test"))
+    uit.append((lokale_inbox() / "inbox", lokale_inbox() / "_verwerkt" / "setup-test"))
     return uit
 
 
@@ -2071,8 +2439,8 @@ def main():
     ap.add_argument("--minuten", type=int, default=10)
     ap.add_argument("--uit")
     ap.add_argument("--geen-browser", action="store_true", help="checklist: de pagina niet zelf openen (tests)")
-    ap.add_argument("--inplannen", action="store_true", help="W2, R2, V1: taak ook inplannen als de flow in proef staat (tester)")
-    ap.add_argument("--ja", action="store_true", help="R2, V1, B2: de gebruiker zei ja")
+    ap.add_argument("--inplannen", action="store_true", help="W2, R2: taak ook inplannen als de flow in proef staat (tester)")
+    ap.add_argument("--ja", action="store_true", help="R2, V1, W2, A15, B2: de gebruiker zei ja")
     a = ap.parse_args()
     global INPLANNEN, JA
     INPLANNEN, JA = a.inplannen, a.ja

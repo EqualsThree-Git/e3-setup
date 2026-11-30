@@ -1,6 +1,6 @@
 {
-  "versie": "2.3",
-  "bijgewerkt": "2026-11-27",
+  "versie": "2.4",
+  "bijgewerkt": "2026-11-30",
   "uitleg": "Enige plek waar staat wat de wizard aansluit. Een flow die rijp is, zet je hier van 'proef' of 'dicht' op 'vrij'; de wizard zelf verandert dan niet. vrijgave: vrij = alles aansluiten en inplannen, proef = voorbereiden en testen maar geen taak inplannen, dicht = enkel tonen wat ontbreekt. Namen, adressen en de webapp staan niet hier (de repo is publiek) maar in paden.config op de shared drive; de wizard voegt die samen.",
   "domein": "equalsthree.be",
   "repo_dossync": "EqualsThree-Git/e3-dossync",
@@ -114,6 +114,17 @@
       "wie": "beheerder"
     },
     {
+      "id": "A15",
+      "flow": "basis",
+      "titel": "Persoonlijke inbox",
+      "soort": "pc",
+      "geldt": "altijd",
+      "controle": "inbox",
+      "actie": "De persoonlijke inbox staat sinds 30/11 in je eigen My Drive (niet gedeeld): E3Brain persoonlijk › E3 Inbox met de submappen inbox, _verwerkt, media en _cloud. Audio blijft lokaal in Documents\\Opnames E3. Alle scripts zoeken de inbox zo: de gebruikersvariabele E3_LOKALE_INBOX, anders X:\\My Drive (of Mijn Drive)\\E3Brain persoonlijk\\E3 Inbox, anders Documents\\E3 Inbox. De wizard maakt de mappen, zet E3_LOKALE_INBOX blijvend voor de gebruiker, verhuist na een ja wat in Documents\\E3 Inbox staat (nooit overschrijven; bij een naamsbotsing blijven beide) en herstart de wachter en WhatsApp-live zodat ze het pad oppikken. controleer toont waar de inbox staat en of de variabele gezet is.",
+      "gebruiker": "",
+      "wie": "wizard"
+    },
+    {
       "id": "A6",
       "flow": "basis",
       "titel": "Profiel",
@@ -208,7 +219,7 @@
       "titel": "Mailrondes in de cloud",
       "soort": "taak",
       "geldt": "altijd",
-      "controle": "Twee routines op claude.ai van de gebruiker zelf (dienstregeling, ritme 3), op werkdagen, Brusselse tijd, repository EqualsThree-Git/e3-dossync, connectors Gmail, Google Calendar en Google Drive op {mail}, omgeving: de persoonlijke omgeving uit A11 (E3CRM-cloudsleutel): '{ochtend}' om {ochtend_uren} (cron {ochtend_cron}): eerst de mailrun, daarna de briefing (BR1); en '{mailrun}' om {mailrun_uren} (cron {mailrun_cron}): enkel de mailrun. De eerste run is een proefrun. Oude routines ('Dossync {INI} ochtend', 'Dossync {INI} namiddag', 'Briefing {INI}', een mailrun om 7u) na een ja verwijderen of omzetten. Vereist A13 (GitHub op claude.ai) en A11.",
+      "controle": "Eén routine op claude.ai van de gebruiker zelf (dienstregeling, ritme 3), op werkdagen, Brusselse tijd, repository EqualsThree-Git/e3-dossync, connectors Gmail, Google Calendar en Google Drive op {mail}, omgeving: de persoonlijke omgeving uit A11 (E3CRM-cloudsleutel): '{mailrun}' om {mailrun_uren} (cron {mailrun_cron}; {zomer}): enkel de mailrun. De ochtendronde is sinds 30/11 om 5u (de briefing van 5u30 en E3 Daily van 6u komen erna). Zodra BR1 de briefing toevoegt, neemt '{ochtend}' de ronde van {ochtend_uren} over (cron {ochtend_cron}) en gaat '{mailrun}' naar cron {mailrun_na_cron}. Bestaat '{mailrun}' al met een andere cron, pas ze dan aan na een ja. De eerste run is een proefrun. Oude routines ('Dossync {INI} ochtend', 'Dossync {INI} namiddag', 'Briefing {INI}', een 'E3 ochtend {INI}' of mailrun om 7u) na een ja verwijderen of omzetten. Vereist A13 (GitHub op claude.ai) en A11.",
       "noteer": "taak.dossync",
       "gebruiker": "",
       "wie": "wizard"
@@ -219,7 +230,7 @@
       "titel": "Briefing in de ochtendtaak",
       "soort": "taak",
       "geldt": "altijd",
-      "controle": "De briefing is geen eigen routine meer: ze draait in '{ochtend}' na de mailrun (dienstregeling, ritme 3), om {ochtend_uren} (cron {ochtend_cron}), connectors Google Calendar, Gmail en Google Drive op {mail}. Tweede deel van de prompt: 'Voer daarna /dossync:briefing uit voor {INI}, {mail}, echt.' De eerste keer zonder 'echt' (proef: een proefbestand in Dossync › briefing dat de mail van 8u niet leest); na een goede proef en een ja van de gebruiker 'echt' toevoegen. Een oude routine 'Briefing {INI}' om 7u15 mag weg na een ja. Vereist M2, A13 en A11.",
+      "controle": "De briefing is geen eigen routine meer: ze draait in '{ochtend}' na de mailrun (dienstregeling, ritme 3), om {ochtend_uren} (de mailrun van 5u en meteen daarna de briefing van 5u30; cron {ochtend_cron}; {zomer}), terwijl '{mailrun}' dan enkel nog 12u en 16u doet (cron {mailrun_na_cron}), connectors Google Calendar, Gmail en Google Drive op {mail}. Tweede deel van de prompt: 'Voer daarna /dossync:briefing uit voor {INI}, {mail}, echt.' De eerste keer zonder 'echt' (proef: een proefbestand in Dossync › briefing dat de mail van 8u niet leest); na een goede proef en een ja van de gebruiker 'echt' toevoegen. Een oude routine 'Briefing {INI}' om 7u15 mag weg na een ja. Vereist M2, A13 en A11.",
       "noteer": "taak.briefing",
       "gebruiker": "",
       "wie": "wizard"
@@ -238,12 +249,12 @@
     {
       "id": "G1",
       "flow": "03",
-      "titel": "Granola in E3 run",
+      "titel": "Granola in de wachter",
       "soort": "taak",
       "geldt": "granola",
-      "controle": "Granola wordt niet meer elk uur in de cloud opgehaald: 'E3 run {INI}' (V1) haalt het op werkdagen om 7u20 en 12u50 op de laptop op met granola.py (claude -p met Haiku en de Granola-connector op {mail}), vlak voor de verwerker; de notities komen in de lokale inbox Documents\\E3 Inbox. Dezelfde taak als V1. Een oude routine 'Granola-opvang {INI}' op claude.ai mag weg na een ja.",
-      "noteer": "taak.run",
-      "nakijken": "run",
+      "controle": "Granola wordt niet meer in E3 run opgehaald: de wachter ('E3 Dossync opnames wachter {INI}', R2) haalt het elk uur op in zijn uurrun met granola.py (claude -p met Haiku en de Granola-connector op {mail}); de notities komen als item in de persoonlijke inbox (A15). G1 is dus een deel van R2 (`doe G1` = `doe R2`). Een oude routine 'Granola-opvang {INI}' op claude.ai mag weg na een ja.",
+      "noteer": "taak.opnames",
+      "nakijken": "wachter",
       "gebruiker": "",
       "wie": "wizard"
     },
@@ -275,7 +286,7 @@
       "titel": "Wachter",
       "soort": "taak",
       "geldt": "altijd",
-      "controle": "Windows-taak 'E3 Dossync opnames wachter {INI}' (dienstregeling, ritme 1) via plan-opnames.ps1 -Ini {INI} -Sinds <vandaag>, bij het aanmelden en om 8u als vangnet, enkel als de gebruiker aangemeld is. Elke 20 s Documents\\Opnames E3 (de Geluidsrecorder verhuist er vanzelf naartoe) en de gsm-map, om de 5 min Plaud, elk uur de uurrun; een pop-up per nieuwe opname van meer dan 10 s (Transcriberen, Wacht op run, Negeer; na 15 s Wacht op run); na het uitschrijven de samenvatting met claude -p (Sonnet); houdt WhatsApp-live en Later in leven. Alles naar de lokale inbox Documents\\E3 Inbox\\inbox. De oude uurtaak 'E3 Dossync opnames {INI}' verdwijnt. Vereist tools 2.27, dossync 2.11, R1 ok en claude -p aangemeld op {mail}. Pas inplannen na een ja.",
+      "controle": "Windows-taak 'E3 Dossync opnames wachter {INI}' (dienstregeling, ritme 1) via plan-opnames.ps1 -Ini {INI} -Sinds <vandaag>, bij het aanmelden en om 8u als vangnet, enkel als de gebruiker aangemeld is. Elke 20 s Documents\\Opnames E3 (de Geluidsrecorder verhuist er vanzelf naartoe) en de gsm-map, om de 5 min Plaud, elk uur de uurrun met Granola (granola.py, Haiku); een pop-up per nieuwe opname van meer dan 10 s (Transcriberen, Wacht op run, Negeer; na 15 s Wacht op run); na het uitschrijven de samenvatting met claude -p (Sonnet); houdt WhatsApp-live en Later in leven. Alles naar de persoonlijke inbox (My Drive › E3Brain persoonlijk › E3 Inbox › inbox, A15). De oude uurtaak 'E3 Dossync opnames {INI}' verdwijnt. Vereist tools 2.27, dossync 2.11, A15, R1 ok en claude -p aangemeld op {mail}. Pas inplannen na een ja.",
       "noteer": "taak.opnames",
       "nakijken": "wachter",
       "gebruiker": "Laat de laptop aan tijdens kantooruren. Komt er een pop-up bij een nieuwe opname: Transcriberen, Wacht op run (ook als je niets kiest) of Negeer. Vraagt de wizard het: voer in een terminal 'claude auth login' uit en meld je aan met {mail}.",
@@ -287,21 +298,22 @@
       "titel": "Proefopname",
       "soort": "gebruiker",
       "geldt": "opnemen",
-      "controle": "Binnen een kwartier staat in de lokale inbox Documents\\E3 Inbox\\inbox een item met 'TEST proef {INI}' in de naam en een kop '## Transcript'; enkele minuten later draagt de kop 'samenvatting: opvang' en staat er een sectie '## Samenvatting' (claude -p werkt).",
+      "controle": "Binnen een kwartier staat in de persoonlijke inbox (E3 Inbox › inbox, A15) een item met 'TEST proef {INI}' in de naam en een kop '## Transcript'; enkele minuten later draagt de kop 'samenvatting: opvang' en staat er een sectie '## Samenvatting' (claude -p werkt).",
       "gebruiker": "Neem met de app Geluidsrecorder iets langer dan 10 seconden op. Wijzig meteen na het stoppen (binnen een minuut) de naam: rechtermuisknop op de opname › Naam wijzigen › 'TEST proef {INI}'. Binnen twee minuten komt een pop-up: klik binnen 15 seconden op Transcriberen.",
       "wie": "jij"
     },
     {
       "id": "V1",
       "flow": "dienst",
-      "titel": "E3 run (Granola en verwerker)",
+      "titel": "E3 run (cloudtaak)",
       "soort": "taak",
       "geldt": "altijd",
-      "controle": "Windows-taak 'E3 run {INI}' (dienstregeling, ritme 2) via plan-verwerker.ps1 -Ini {INI} -Uren <uit de dienstregeling>, op werkdagen om 7u20 en 12u50: eerst granola.py (Granola ophalen, claude -p met Haiku), dan /dossync:verwerker met claude -p: leest de lokale inbox Documents\\E3 Inbox\\inbox en de gedeelde Dossync › inbox en zet enkel wat relevant is in E3 Daily. De oude taak 'E3 Dossync verwerker' verdwijnt. Vereist dossync 2.11, E3CRM-toegang (A7) en claude -p aangemeld op {mail}. Pas inplannen na een ja.",
+      "controle": "Cloudtaak op claude.ai van de gebruiker zelf (dienstregeling, ritme 2): geen Windows-taak en geen plan-verwerker.ps1 meer. Maak ze zoals M2: toon eerst de exacte instellingen en maak ze pas na een ja aan (schedule-skill). Naam '{run}', repository {run_repo}, enkel de connector {run_connectors}, omgeving: de persoonlijke omgeving uit A11 (E3CRM-cloudsleutel), model {run_model}, werkdagen om {run_uren} Brusselse tijd (cron {run_cron}; {zomer}). Prompt (precies zo):\n{run_prompt}\nKijk na dat ze bestaat, doe Run now één keer en controleer dat de samenvatting niet met ONVOLLEDIG begint. Een oude Windows-taak 'E3 run {INI}' (of 'E3 Dossync verwerker') toon je en verwijder je enkel na een ja (`doe V1 --ja`); run-verwerker.ps1 blijft als terugval op vraag. Vereist A13, A11 en dossync met verwerker/CLOUD.md.",
       "noteer": "taak.run",
       "nakijken": "run",
-      "gebruiker": "Laat de laptop aan tijdens kantooruren. Vraagt de wizard het: voer in een terminal 'claude auth login' uit en meld je aan met {mail}.",
-      "wie": "wizard"
+      "gebruiker": "",
+      "wie": "wizard",
+      "cloud": true
     },
     {
       "id": "T1",
@@ -330,7 +342,7 @@
       "titel": "WhatsApp-live",
       "soort": "taak",
       "geldt": "whatsapp",
-      "controle": "Windows-taak 'E3 WhatsApp-live {INI}' (dienstregeling, ritme 1) bij het aanmelden, zonder model, verborgen: pythonw %LOCALAPPDATA%\\E3\\whatsapp-live.py (starter die de nieuwste whatsapp-skill neemt) draait wa_live.py live. Leest de chats in de lijst Equals Three uit het geheugen van WhatsApp Web en opent nooit een chat; items in de lokale inbox Documents\\E3 Inbox. De wachter houdt hem in leven. De oude 'E3 WhatsApp-sweep {INI}' verdwijnt. Vereist W1 ok en tools 2.27.",
+      "controle": "Windows-taak 'E3 WhatsApp-live {INI}' (dienstregeling, ritme 1) bij het aanmelden, zonder model, verborgen: pythonw %LOCALAPPDATA%\\E3\\whatsapp-live.py (starter die de nieuwste whatsapp-skill neemt) draait wa_live.py live. Leest de chats in de lijst Equals Three uit het geheugen van WhatsApp Web en opent nooit een chat; een item meteen per bericht (geen uurlijkse items meer) in de persoonlijke inbox (A15). De wachter houdt hem in leven. De sweep (wa_lezer.py sweep, de starter whatsapp-sweep.py en de taak 'E3 WhatsApp-sweep {INI}') is weg: staat ze er nog, dan na een ja verwijderen (`doe W2 --ja`). Vereist W1 ok en tools 2.27.",
       "noteer": "taak.whatsapp",
       "nakijken": "whatsapp-live",
       "gebruiker": "Laat de laptop aan tijdens kantooruren; WhatsApp-live draait enkel als je aangemeld bent.",
@@ -433,8 +445,8 @@
         "H1"
       ],
       "vrijgave": "proef",
-      "reden": "De dienstregeling (wachter per laptop, E3 run) is van 27/11; eerst een week bij een eerste gebruiker zonder stille taken in Dossync › gezondheid.",
-      "test": "De wachter en E3 run staan in Taakplanner zonder de oude taken; na de eerste wachterronde staat Dossync › gezondheid › {INI}.json er en geeft gezondheid.py controle --ini {INI} 'alles draaide'."
+      "reden": "De dienstregeling (wachter per laptop, E3 run in de cloud) is van 27/11, bijgewerkt op 30/11; eerst een week bij een eerste gebruiker zonder stille taken in Dossync › gezondheid.",
+      "test": "De wachter staat in Taakplanner zonder de oude taken en er staat geen Windows-taak 'E3 run {INI}' meer; de cloudtaak 'E3 run {INI}' bestaat op claude.ai en een Run now geeft een samenvatting zonder ONVOLLEDIG; na de eerste wachterronde staat Dossync › gezondheid › {INI}.json er en geeft gezondheid.py controle --ini {INI} 'alles draaide'."
     },
     {
       "id": "03",
@@ -444,8 +456,8 @@
       ],
       "vrijgave": "proef",
       "connector": "granola",
-      "reden": "Granola gaat sinds 27/11 in E3 run (granola.py op de laptop, vlak voor de verwerker); de uurlijkse cloudtaak valt weg.",
-      "test": "Granola-connector op {mail} (A4); na de eerste E3 run meldt Dossync › gezondheid › {INI}.json run = ok en staan de Granola-notities als item in de lokale inbox Documents\\E3 Inbox."
+      "reden": "Granola zit sinds 30/11 in de uurrun van de wachter (granola.py op de laptop); E3 run haalt het niet meer op.",
+      "test": "Granola-connector op {mail} (A4); Dossync › gezondheid › {INI}.json meldt de wachter ok en de Granola-notities staan als item in de persoonlijke inbox (E3 Inbox, A15)."
     },
     {
       "id": "04",
@@ -465,7 +477,7 @@
       ],
       "vrijgave": "proef",
       "reden": "Hangt aan de wachter (flow Dienstregeling), die nog nergens via de wizard ingepland is.",
-      "test": "Na de proefopname een item 'TEST proef {INI}' met transcript en samenvatting in de lokale inbox Documents\\E3 Inbox."
+      "test": "Na de proefopname een item 'TEST proef {INI}' met transcript en samenvatting in de persoonlijke inbox (E3 Inbox, A15)."
     },
     {
       "id": "06",
@@ -485,8 +497,8 @@
         "W2"
       ],
       "vrijgave": "proef",
-      "test": "Lezer gekoppeld en lijst Equals Three binnen; 'E3 WhatsApp-live {INI}' draait en wa_live.py eenmaal --ini {INI} --droog geeft per chat met nieuwe berichten een item; de items komen in de lokale inbox Documents\\E3 Inbox.",
-      "reden": "WhatsApp-live vervangt sinds 27/11 de uurlijkse sweep; vrij na een week zonder fouten in Dossync › gezondheid."
+      "test": "Lezer gekoppeld en lijst Equals Three binnen; 'E3 WhatsApp-live {INI}' draait en wa_live.py eenmaal --ini {INI} --droog geeft per chat met nieuwe berichten een item; per bericht komt meteen een item in de persoonlijke inbox (E3 Inbox, A15) en er staat geen oude WhatsApp-sweep meer.",
+      "reden": "WhatsApp-live vervangt sinds 27/11 de uurlijkse sweep, die sinds 30/11 helemaal weg is; vrij na een week zonder fouten in Dossync › gezondheid."
     },
     {
       "id": "09",

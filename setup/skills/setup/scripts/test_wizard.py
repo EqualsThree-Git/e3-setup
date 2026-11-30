@@ -50,8 +50,12 @@ def opzet():
     cfg.write_text(json.dumps(CONFIG), encoding="utf-8")
     dos = root / "Shared drives/E3 - Finance/Dossync"
     (dos / "regels.json").write_text(json.dumps({"plaud": {"vrager": "RP"}, "taak_opnemen": {"ketting": ["SVL", "RP"]}}), encoding="utf-8")
-    (dos / "dienstregeling.json").write_text(json.dumps({"taken": [{"id": "run", "naam": "E3 run <INI>", "wanneer": "07:30 en 13:00 op werkdagen"}]}),
-                                             encoding="utf-8")
+    (dos / "dienstregeling.json").write_text(json.dumps({"taken": [
+        {"id": "run", "naam": "E3 run <INI>", "wanneer": "07:30, 10:30, 12:30, 15:30 en 17:30 op werkdagen", "cron": "30 6,9,11,14,16 * * 1-5",
+         "connectors": ["Google Drive"], "repository": "EqualsThree-Git/e3-dossync", "model": "Sonnet"},
+        {"id": "ochtend", "naam": "E3 ochtend <INI>", "wanneer": "05:00 de mailrun, 05:30 de briefing, op werkdagen", "cron": "0 4 * * 1-5"},
+        {"id": "mailrun", "naam": "E3 Dossync mailrun <INI>", "wanneer": "12:00 en 16:00 op werkdagen (05:00 zit in E3 ochtend)",
+         "cron_samen": "0 4,11,15 * * 1-5 (één routine voor 5u, 12u en 16u zolang de briefing er niet in zit)"}]}), encoding="utf-8")
     env = dict(os.environ, E3_TEST_SNEL="1", E3_TAKEN="[]", E3_DRIVE_ROOT=str(root), E3_HOME=str(home), E3_SETUP_DIR=str(home / ".claude" / "e3-setup"))
     return t, env
 
@@ -306,7 +310,8 @@ inst.write_text(volledig, encoding="utf-8")
 
 c = w(env, "controleer", "--ini", "JDS")
 check("briefing-cloudtaak wordt voorbereid, niet ingepland (proef)", punt(c, "BR1")["status"] == "klaar-te-zetten")
-check("de briefing-prompt met echt staat in de stap", "echt" in punt(c, "BR1")["actie"] and "0 7 * * 1-5" in punt(c, "BR1")["actie"])
+check("de briefing-prompt met echt staat in de stap", "echt" in punt(c, "BR1")["actie"] and "0 4 * * 1-5" in punt(c, "BR1")["actie"]
+      and "5u en 5u30" in punt(c, "BR1")["actie"] and "0 11,15 * * 1-5" in punt(c, "BR1")["actie"], punt(c, "BR1")["actie"])
 check("retro-taak voor de eigenaar (JDS) is dicht", punt(c, "RT1")["status"] == "dicht")
 c = w(env, "controleer", "--ini", "SVL")
 check("retro-taak niet van toepassing voor wie geen eigenaar is", punt(c, "RT1")["status"] == "nvt")
@@ -403,7 +408,9 @@ check("P1 niet voor JDS: niet in de Plaud-ketting", punt(c, "P1")["status"] == "
 check("R1, wachter, E3 run en gezondheid gelden voor iedereen",
       all(punt(c, x)["status"] not in ("nvt", "vraag") for x in ("R1", "R2", "V1", "H1")), [punt(c, x)["status"] for x in ("R1", "R2", "V1", "H1")])
 check("R3 proefopname: eerst vragen of JDS opneemt", punt(c, "R3")["status"] == "vraag" and "opnemen" in c["vragen"])
-check("G1 (Granola) is E3 run", punt(c, "G1")["status"] == "klaar-te-zetten" and "E3 run JDS" in punt(c, "G1")["actie"], punt(c, "G1"))
+check("G1 (Granola) zit in de wachter, niet meer in E3 run", punt(c, "G1")["status"] == "klaar-te-zetten"
+      and "E3 Dossync opnames wachter JDS" in punt(c, "G1")["actie"] and "granola.py" in punt(c, "G1")["actie"]
+      and "niet meer in E3 run" in punt(c, "G1")["actie"], punt(c, "G1"))
 c = w(env, "controleer", "--ini", "SVL")
 check("P1 geldt voor SVL in de ketting", punt(c, "P1")["status"] == "fout" and "dossync 2.11" in punt(c, "P1")["detail"], punt(c, "P1")["detail"])
 check("P1 noemt de ketting met de vrager vooraan", "RP, SVL" in punt(c, "P1")["actie"], punt(c, "P1")["actie"])
@@ -411,7 +418,15 @@ c = w(env, "controleer", "--ini", "RP")
 check("R2 wachter voor RP voorbereid, niet ingepland (flow in proef)", punt(c, "R2")["status"] == "klaar-te-zetten", punt(c, "R2"))
 check("R2 noemt plan-opnames.ps1, -Sinds, de gsm-map, 10 s, claude -p en de lokale inbox",
       all(x in punt(c, "R2")["actie"] for x in ("plan-opnames.ps1", "-Sinds", "gsm-map", "10 s", "claude -p", "E3 Inbox")), punt(c, "R2")["actie"])
-check("V1 is E3 run met plan-verwerker.ps1", "E3 run RP" in punt(c, "V1")["actie"] and "plan-verwerker.ps1" in punt(c, "V1")["actie"])
+v1 = punt(c, "V1")["actie"]
+check("V1 is een cloudtaak met de instellingen en de exacte prompt", all(x in v1 for x in (
+    "Cloudtaak op claude.ai", "'E3 run RP'", "EqualsThree-Git/e3-dossync", "enkel de connector Google Drive", "model Sonnet",
+    "7u30, 10u30, 12u30, 15u30 en 17u30", "cron 30 6,9,11,14,16 * * 1-5", "UTC", "zomer",
+    "E3 run voor RP. Initialen: RP. Mailadres: rik@equalsthree.be. Dit is een echte run.",
+    "Lees dossync/skills/verwerker/CLOUD.md en volg het stap voor stap, met SKILL.md in dezelfde map voor alles wat daar niet anders staat.",
+    "Schrijf niets in E3CRM buiten verwerker.py leg-neer --direct en feedback-verwerk. Werkt de Drive-connector of E3CRM niet, stop dan en "
+    "begin het laatste bericht met ONVOLLEDIG: en de reden in een zin.",
+    "Sluit af met de samenvatting uit CLOUD.md, in het Nederlands.", "Run now", "run-verwerker.ps1 blijft als terugval")), v1)
 check("A14 maakte de gsm-map", (t / "drive/My Drive/E3Brain persoonlijk/import gsm").is_dir())
 
 r = w(env, "doe", "R2", "--ini", "RP")
@@ -421,8 +436,8 @@ check("R2 vraagt eerst R1 en claude -p op het werkadres (samenvatting)", "eerst 
       and "samenvatting" in uit, uit)
 r = w(env, "doe", "V1", "--ini", "RP")
 uit = " | ".join(r["uit"])
-check("V1 weigert te oude dossync en claude -p op een privéaccount", "plugin dossync 1.4.0, 2.11 of later" in uit
-      and "aangemeld als prive@gmail.com" in uit and "claude auth login" in uit and "rik@equalsthree.be" in uit, uit)
+check("V1 vraagt eerst A13 en A11 (cloudtaken), geen claude -p of dossync-vereiste meer", "eerst A13" in uit and "eerst A11" in uit
+      and "claude -p" not in uit and "plugin dossync" not in uit, uit)
 
 inst.write_text(json.dumps({"version": 2, "plugins": {"setup@e3-setup": [{"version": "1.2.0"}], "tools@e3-shared": [{"version": "2.27.0"}],
                 "deliverables@e3-shared": [{"version": "2.6.2"}], "dossync@e3-dossync": [{"version": "2.11.0"}]}}), encoding="utf-8")
@@ -473,10 +488,15 @@ check("R2 droog: de wachter, het commando met -Sinds, de pop-up en de lokale inb
       "zou na een ja de wachter 'E3 Dossync opnames wachter RP'" in uit and "plan-opnames.ps1" in uit and "-Ini 'RP'" in uit
       and "-Sinds '" in uit and "Transcriberen, Wacht op run of Negeer" in uit and "15 s" in uit and "E3 Inbox" in uit
       and "zou nakijken" not in uit, uit)
+w(env, "noteer", "github_cloud", "ok=true", "detail=e3-dossync zichtbaar", "--ini", "RP")
+w(env, "noteer", "sleutel_cloud", "ok=true", "omgeving=Proef-omgeving", "--ini", "RP")
+voor = foto(t)
 r = w(env, "doe", "V1", "--ini", "RP", "--droog")
 uit = " | ".join(r["uit"])
-check("V1 droog: E3 run met de uren uit de dienstregeling", "zou na een ja de taak 'E3 run RP'" in uit and "07:30 en 13:00" in uit
-      and "-Uren '07:30','13:00'" in uit and "zou nakijken" not in uit, uit)
+check("V1 droog: instellingen van de cloudtaak uit de dienstregeling", all(x in uit for x in (
+    "naam: E3 run RP", "repository: EqualsThree-Git/e3-dossync", "connectors: Google Drive (enkel die)", "omgeving: Proef-omgeving", "model: Sonnet",
+    "dagen: werkdagen", "uren: 7u30, 10u30, 12u30, 15u30 en 17u30", "cron: 30 6,9,11,14,16 * * 1-5", "E3 run voor RP. Initialen: RP.",
+    "ONVOLLEDIG")) and "eerst A1" not in uit and "plan-verwerker" not in uit and "zou" not in uit, uit)
 check("droog schrijft niets", foto(t) == voor)
 
 r = w(env, "doe", "R2", "--ini", "RP")
@@ -490,21 +510,35 @@ check("R2 merkt een ontbrekende wachter na plan-opnames.ps1", r["uit"][0] == "ta
 r = w(env, "doe", "R2", "--ini", "RP", "--inplannen", "--ja")
 check("R2 na ja: wachter ingepland, -Sinds meegegeven, oude uurtaak weg",
       r["uit"][0] == "ingepland: E3 Dossync opnames wachter RP; verwijderd: E3 Dossync opnames RP", r["uit"])
-r = w(env, "doe", "V1", "--ini", "RP", "--inplannen")
-check("V1 plant niets zonder ja", r["uit"][0].startswith("VRAAG: mag ik de taak 'E3 run RP'"), r["uit"])
-r = w(env, "doe", "V1", "--ini", "RP", "--inplannen", "--ja")
-check("V1 na ja: E3 run met de uren als lijst, oude verwerker weg", r["uit"][0] == "ingepland: E3 run RP; verwijderd: E3 Dossync verwerker", r["uit"])
+oud_run = [{"n": "E3 run RP", "s": "Ready"}, {"n": "E3 Dossync verwerker", "s": "Ready"}]
+r = w(dict(env, E3_TAKEN=json.dumps(oud_run)), "doe", "V1", "--ini", "RP")
+uit = " | ".join(r["uit"])
+check("V1 vraagt eerst of de oude Windows-taak weg mag", "VRAAG: mag ik de oude Windows-taak 'E3 run RP', 'E3 Dossync verwerker' verwijderen?" in uit
+      and "run-verwerker.ps1 blijft als terugval" in uit and "verwijderd:" not in uit, uit)
+r = w(dict(env, E3_TAKEN=json.dumps(oud_run)), "doe", "V1", "--ini", "RP", "--droog")
+check("V1 droog: zou de oude Windows-taak na een ja verwijderen", any(x.startswith("zou na een ja de oude Windows-taak verwijderen") for x in r["uit"]), r["uit"])
+r = w(dict(env, E3_TAKEN=json.dumps(oud_run)), "doe", "V1", "--ini", "RP", "--ja")
+check("V1 na ja: de oude Windows-taak weg", "verwijderd: E3 run RP" in r["uit"] and "verwijderd: E3 Dossync verwerker" in r["uit"], r["uit"])
+r = w(env, "doe", "V1", "--ini", "RP", "--ja")
+check("V1 zonder oude Windows-taak: enkel de instellingen, nooit een Windows-taak maken", not any(x.startswith(("ingepland", "verwijderd", "VRAAG")) for x in r["uit"]), r["uit"])
 
-alle = [{"n": "E3 Dossync opnames wachter RP", "s": "Running"}, {"n": "E3 run RP", "s": "Ready"}, {"n": "E3 WhatsApp-live RP", "s": "Running"}]
+alle = [{"n": "E3 Dossync opnames wachter RP", "s": "Running"}, {"n": "E3 WhatsApp-live RP", "s": "Running"}]
 c = w(dict(env, E3_TAKEN=json.dumps(alle)), "controleer", "--ini", "RP")
-check("R2, V1 en G1 ok als de taken in Taakplanner staan", all(punt(c, x)["status"] == "ok" for x in ("R2", "V1", "G1")),
-      [punt(c, x) for x in ("R2", "V1", "G1")])
+check("V1 nog niet genoteerd: klaar-te-zetten (cloudtaak, proef)", punt(c, "V1")["status"] == "klaar-te-zetten", punt(c, "V1"))
+w(env, "noteer", "taak.run", "ok=true", "detail=routine E3 run RP bestaat, Run now zonder ONVOLLEDIG", "--ini", "RP")
+c = w(dict(env, E3_TAKEN=json.dumps(alle)), "controleer", "--ini", "RP")
+check("R2, V1 en G1 ok: wachter in Taakplanner, E3 run als cloudtaak genoteerd zonder Windows-taak",
+      all(punt(c, x)["status"] == "ok" for x in ("R2", "V1", "G1")), [punt(c, x) for x in ("R2", "V1", "G1")])
+check("V1 noemt de cloudtaak, niet Taakplanner", "Run now" in punt(c, "V1")["detail"], punt(c, "V1"))
+c = w(dict(env, E3_TAKEN=json.dumps(alle + [{"n": "E3 run RP", "s": "Ready"}])), "controleer", "--ini", "RP")
+check("V1 fout zolang de oude Windows-taak 'E3 run RP' er nog staat", punt(c, "V1")["status"] == "fout" and "E3 run RP" in punt(c, "V1")["detail"]
+      and "doe V1" in punt(c, "V1")["detail"], punt(c, "V1"))
+c = w(dict(env, E3_TAKEN=json.dumps(alle + [{"n": "E3 run JDS", "s": "Ready"}])), "controleer", "--ini", "JDS")
+check("E3 run als Windows-taak telt nooit als ingepland (JDS zonder notitie)", punt(c, "V1")["status"] == "klaar-te-zetten", punt(c, "V1"))
 c = w(dict(env, E3_TAKEN=json.dumps(alle + [{"n": "E3 Dossync opnames RP", "s": "Ready"}])), "controleer", "--ini", "RP")
 check("R2 fout zolang de oude uurtaak er nog staat, ook in proef", punt(c, "R2")["status"] == "fout" and "oude taak E3 Dossync opnames RP" in punt(c, "R2")["detail"], punt(c, "R2"))
 c = w(dict(env, E3_TAKEN=json.dumps(alle[1:])), "controleer", "--ini", "RP")
 check("R2 ziet een verdwenen wachter", punt(c, "R2")["status"] == "fout" and "ontbreekt" in punt(c, "R2")["detail"], punt(c, "R2"))
-r = w(dict(env, E3_TAKEN=json.dumps(alle)), "doe", "V1", "--ini", "RP")
-check("V1 tweede keer overgeslagen", r["uit"][0].startswith("klopt al"), r["uit"])
 c = w(dict(env, E3_TAKEN=json.dumps([{"n": "E3 Dossync opnames wachter JDS", "s": "Running"}])), "controleer", "--ini", "JDS")
 check("wachter met de hand ingepland telt als ok", punt(c, "R2")["status"] == "ok" and "niet door deze wizard" in punt(c, "R2")["detail"], punt(c, "R2"))
 
@@ -516,8 +550,24 @@ w(env, "noteer", "whatsapp", "ok=true", "detail=gekoppeld, lijst Equals Three aa
 voor = foto(t)
 r = w(lokaal, "doe", "W2", "--ini", "RP", "--droog")
 uit = " | ".join(r["uit"])
-check("W2 droog: WhatsApp-live in plaats van de sweep", "zou de taak 'E3 WhatsApp-live RP'" in uit and "'E3 WhatsApp-sweep RP' verwijderen" in uit
+check("W2 droog: WhatsApp-live, geen sweep meer in de tekst", "zou de taak 'E3 WhatsApp-live RP'" in uit and "sweep" not in uit
       and "zou nakijken" not in uit and foto(t) == voor, uit)
+sweep = [{"n": "E3 WhatsApp-sweep RP", "s": "Ready"}]
+starter_oud = t / "local/E3/whatsapp-sweep.py"
+starter_oud.parent.mkdir(parents=True, exist_ok=True)
+starter_oud.write_text("# oude sweep\n", encoding="utf-8")
+r = w(dict(lokaal, E3_TAKEN=json.dumps(sweep)), "doe", "W2", "--ini", "RP", "--droog")
+check("W2 droog toont de oude sweep en verwijdert niets", any(x.startswith("zou na een ja de oude WhatsApp-sweep verwijderen") and "whatsapp-sweep.py" in x
+      for x in r["uit"]) and starter_oud.exists(), r["uit"])
+live_sweep = alle[:2] + sweep
+r = w(dict(lokaal, E3_TAKEN=json.dumps(live_sweep)), "doe", "W2", "--ini", "RP")
+check("W2 vraagt eerst of de oude sweep (taak en starter) weg mag", r["uit"][0].startswith("VRAAG: mag ik de oude WhatsApp-sweep verwijderen")
+      and starter_oud.exists(), r["uit"])
+w(env, "noteer", "taak.whatsapp", "ok=true", "detail=WhatsApp-live draait", "--ini", "RP")
+c = w(dict(lokaal, E3_TAKEN=json.dumps(alle[:2])), "controleer", "--ini", "RP")
+check("W2 fout zolang de starter van de oude sweep er staat", punt(c, "W2")["status"] == "fout" and "whatsapp-sweep.py" in punt(c, "W2")["detail"], punt(c, "W2"))
+r = w(dict(lokaal, E3_TAKEN=json.dumps(live_sweep)), "doe", "W2", "--ini", "RP", "--ja")
+check("W2 na ja: sweep-taak en starter weg", "verwijderd: E3 WhatsApp-sweep RP" in r["uit"] and not starter_oud.exists(), r["uit"])
 r = w(lokaal, "doe", "W2", "--ini", "RP")
 starter = t / "local/E3/whatsapp-live.py"
 check("W2 in proef: starter voor wa_live.py live, taak niet ingepland", starter.exists() and "wa_live.py" in starter.read_text(encoding="utf-8")
@@ -552,15 +602,16 @@ check("H1 fout bij een mislukte E3 run", punt(c, "H1")["status"] == "fout" and "
 c = w(env, "controleer", "--ini", "RP")
 check("R3 proefopname open, met samenvatting in de controle", punt(c, "R3")["status"] == "open" and "TEST proef RP" in punt(c, "R3")["actie"]
       and "samenvatting: opvang" in punt(c, "R3")["actie"] and "10 seconden" in punt(c, "R3")["gebruiker"], punt(c, "R3"))
-li = home / "Documents/E3 Inbox/inbox"
+inbox_t = t / "drive/My Drive/E3Brain persoonlijk/E3 Inbox"
+li = inbox_t / "inbox"
 li.mkdir(parents=True)
 item = "261127 1500 geluidsrecorder RP opname 261127 1458 TEST proef RP.md"
 (li / item).write_text("---\nsamenvatting: opvang (claude -p, Sonnet)\n---\n\n## Samenvatting\n\n## Transcript\n", encoding="utf-8")
 r = w(env, "wacht", "TEST proef RP", "--ini", "RP", "--minuten", "0")
-check("wacht vindt het item in de lokale inbox", (r["gevonden"] or "").endswith(item), r)
+check("wacht vindt het item in de persoonlijke inbox (My Drive)", (r["gevonden"] or "").endswith(item), r)
 w(env, "opruimen", "--ini", "RP")
 check("opruimen zet het testitem naast de lokale inbox in _verwerkt/setup-test",
-      not (li / item).exists() and (home / "Documents/E3 Inbox/_verwerkt/setup-test" / item).exists())
+      not (li / item).exists() and (inbox_t / "_verwerkt/setup-test" / item).exists())
 check("de gedeelde inbox bleef leeg", not any(dos.rglob("*TEST proef*")))
 w(env, "noteer", "test.R3", "ok=true", "detail=item met transcript en samenvatting", "--ini", "RP")
 c = w(env, "controleer", "--ini", "RP")
@@ -652,9 +703,69 @@ check("B2 ok als de root geen bijlagen meer heeft", punt(c, "B2")["status"] == "
 
 c = w(env, "controleer", "--ini", "JDS")
 m2 = punt(c, "M2")["actie"]
-check("M2 plant de mailrondes uit de dienstregeling", all(x in m2 for x in ("E3 ochtend JDS", "7u", "0 7 * * 1-5", "E3 Dossync mailrun JDS",
-                                                                          "12u en 16u", "0 12,16 * * 1-5")) and "Arx" not in m2, m2)
+check("M2: één mailrun-routine om 5u, 12u en 16u (cron 0 4,11,15), UTC met zomernoot", all(x in m2 for x in (
+    "'E3 Dossync mailrun JDS' om 5u, 12u en 16u (cron 0 4,11,15 * * 1-5", "UTC", "zomer")) and "0 7" not in m2 and "Arx" not in m2, m2)
+check("M2: de briefing (E3 ochtend, 5u en 5u30) neemt later 5u over", "'E3 ochtend JDS' de ronde van 5u en 5u30 over (cron 0 4 * * 1-5)" in m2
+      and "cron 0 11,15 * * 1-5" in m2, m2)
 check("BR1 zit in de ochtendtaak", "E3 ochtend JDS" in punt(c, "BR1")["actie"] and "echt" in punt(c, "BR1")["actie"], punt(c, "BR1")["actie"])
+
+
+# 12. A15 persoonlijke inbox in My Drive (30/11): E3_LOKALE_INBOX -> My Drive/Mijn Drive scan -> Documents\E3 Inbox
+my_t = t / "drive/My Drive"
+root_t = my_t / "E3Brain persoonlijk/E3 Inbox"
+env_ui = os.path.join(str(home), ".claude", "e3-setup", "user-env-test.json")
+schoon = {k: v for k, v in env.items() if k != "E3_LOKALE_INBOX"}
+c = w(schoon, "controleer", "--ini", "RP")
+check("A15: zonder variabele vindt controleer de inbox op My Drive en meldt dat de variabele ontbreekt",
+      punt(c, "A15")["status"] == "fout" and str(root_t) in punt(c, "A15")["detail"] and "gevonden op My Drive" in punt(c, "A15")["detail"]
+      and "E3_LOKALE_INBOX is niet gezet" in punt(c, "A15")["detail"], punt(c, "A15"))
+c = w(dict(schoon, E3_LOKALE_INBOX=str(t / "elders")), "controleer", "--ini", "RP")
+check("A15: E3_LOKALE_INBOX gaat voor My Drive", str(t / "elders") in punt(c, "A15")["detail"] and "via E3_LOKALE_INBOX" in punt(c, "A15")["detail"], punt(c, "A15"))
+leeg = t / "leeg-drive"
+(leeg / "My Drive").mkdir(parents=True)
+c = w(dict(schoon, E3_DRIVE_ROOT=str(leeg)), "controleer", "--ini", "RP")
+check("A15: zonder E3Brain persoonlijk terugval op Documents\\E3 Inbox", str(home / "Documents" / "E3 Inbox") in punt(c, "A15")["detail"]
+      and "terugval op Documents" in punt(c, "A15")["detail"], punt(c, "A15"))
+mijn = t / "mijn-drive"
+(mijn / "Mijn Drive/E3Brain persoonlijk").mkdir(parents=True)
+c = w(dict(schoon, E3_DRIVE_ROOT=str(mijn)), "controleer", "--ini", "RP")
+check("A15: ook op een Nederlandstalige Mijn Drive", str(mijn / "Mijn Drive/E3Brain persoonlijk/E3 Inbox") in punt(c, "A15")["detail"], punt(c, "A15"))
+
+# een oude inbox met inhoud en een botsing
+oud_in = home / "Documents/E3 Inbox"
+for rel, tekst in (("inbox/a.md", "oud a"), ("_verwerkt/b.md", "oud b"), ("media/c.png", "oud c"), ("extra/d.txt", "oud d")):
+    (oud_in / rel).parent.mkdir(parents=True, exist_ok=True)
+    (oud_in / rel).write_text(tekst, encoding="utf-8")
+(root_t / "inbox").mkdir(parents=True, exist_ok=True)
+(root_t / "inbox/a.md").write_text("nieuw a", encoding="utf-8")
+live_wachter = [{"n": "E3 Dossync opnames wachter RP", "s": "Running"}, {"n": "E3 WhatsApp-live RP", "s": "Running"}]
+voor = foto(t)
+r = w(dict(schoon, E3_TAKEN=json.dumps(live_wachter)), "doe", "A15", "--ini", "RP", "--droog")
+uit = " | ".join(r["uit"])
+check("A15 droog: maakt, zet en verhuist niets, noemt de herstart", "zou aanmaken" in uit and "zou E3_LOKALE_INBOX voor de gebruiker zetten" in uit
+      and "zou na een ja 4 bestanden" in uit and "zou herstarten: E3 Dossync opnames wachter RP, E3 WhatsApp-live RP" in uit
+      and foto(t) == voor and not os.path.exists(env_ui), uit)
+r = w(dict(schoon, E3_TAKEN=json.dumps(live_wachter)), "doe", "A15", "--ini", "RP")
+uit = " | ".join(r["uit"])
+subs = all((root_t / x).is_dir() for x in ("inbox", "_verwerkt", "media", "_cloud"))
+check("A15: submappen gemaakt, variabele gezet, verhuizen enkel na een ja, herstart wacht", subs and "VRAAG: mag ik de 4 bestanden" in uit
+      and (oud_in / "inbox/a.md").exists() and json.load(open(env_ui, encoding="utf-8")).get("E3_LOKALE_INBOX") == str(root_t)
+      and "herstarten pas na de verhuizing" in uit and "zou herstarten" not in uit, uit)
+c = w(schoon, "controleer", "--ini", "RP")
+check("A15: fout zolang er in Documents\\E3 Inbox nog bestanden staan", punt(c, "A15")["status"] == "fout" and "nog 4 bestanden" in punt(c, "A15")["detail"]
+      and "E3_LOKALE_INBOX is gezet" in punt(c, "A15")["detail"], punt(c, "A15"))
+r = w(dict(schoon, E3_TAKEN=json.dumps(live_wachter)), "doe", "A15", "--ini", "RP", "--ja")
+uit = " | ".join(r["uit"])
+check("A15 na ja: alles verhuisd, geen botsing overschreven, beide bewaard",
+      (root_t / "inbox/a.md").read_text(encoding="utf-8") == "nieuw a" and (root_t / "inbox/a (oude inbox).md").read_text(encoding="utf-8") == "oud a"
+      and (root_t / "_verwerkt/b.md").exists() and (root_t / "media/c.png").exists() and (root_t / "extra/d.txt").exists()
+      and not oud_in.exists() and "4 bestanden verhuisd" in uit and "1 met dezelfde naam apart bewaard" in uit, uit)
+check("A15 na ja: de wachter en WhatsApp-live worden herstart", "zou herstarten: E3 Dossync opnames wachter RP, E3 WhatsApp-live RP" in uit, uit)
+c = w(schoon, "controleer", "--ini", "RP")
+check("A15 ok: inbox op My Drive, variabele gezet, niets meer in Documents", punt(c, "A15")["status"] == "ok"
+      and str(root_t) in punt(c, "A15")["detail"] and "E3_LOKALE_INBOX is gezet" in punt(c, "A15")["detail"], punt(c, "A15"))
+r = w(schoon, "doe", "A15", "--ini", "RP")
+check("A15 tweede keer overgeslagen", r["uit"][0].startswith("klopt al"), r["uit"])
 
 print(f"\n{'ALLES OK' if not fouten else f'{fouten} FOUT(EN)'}  ({t})")
 sys.exit(1 if fouten else 0)
