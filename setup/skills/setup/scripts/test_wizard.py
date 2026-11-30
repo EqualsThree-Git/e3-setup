@@ -360,7 +360,7 @@ check("checklist zet initialen en mailbox in het profiel", prof["initialen"] == 
 c = w(env, "controleer")
 check("na de checklist kent de wizard de persoon zonder --ini", c["ini"] == "NC" and c["persoon"]["naam"] == "Nieuwe Collega" and c["persoon"]["mail"] == "nieuw@equalsthree.be", c["persoon"])
 check("geen vragen meer na de checklist", c["vragen"] == [], c["vragen"])
-check("WhatsApp nee = W1 en W2 niet van toepassing", punt(c, "W1")["status"] == "nvt" and punt(c, "W2")["status"] == "nvt")
+check("WhatsApp nee = W1, W2 en W3 niet van toepassing", all(punt(c, x)["status"] == "nvt" for x in ("W1", "W2", "W3")))
 check("Granola nee = G1 niet van toepassing", punt(c, "G1")["status"] == "nvt")
 check("partner is geen eigenaar: retro nvt", punt(c, "RT1")["status"] == "nvt")
 _, _, uit = checklist_post([{"mail": "nieuw@equalsthree.be", "naam": "Nieuwe Collega", "ini": "NC", "rol": "partner", "eigenaar": True, "whatsapp": True}])
@@ -573,6 +573,30 @@ starter = t / "local/E3/whatsapp-live.py"
 check("W2 in proef: starter voor wa_live.py live, taak niet ingepland", starter.exists() and "wa_live.py" in starter.read_text(encoding="utf-8")
       and '"live"' in starter.read_text(encoding="utf-8") and any(x.startswith("flow 07 staat in proef") for x in r["uit"]), r["uit"])
 check("W2 ok als WhatsApp-live draait", w(dict(lokaal, E3_TAKEN=json.dumps(alle)), "doe", "W2", "--ini", "RP")["uit"][0].startswith("klopt al"))
+
+# W3 directe opdrachten uit WhatsApp (30/11, opt-in): Haiku via claude -p, pop-up, sessie
+c = w(env, "controleer", "--ini", "RP")
+check("W3 vraagt eerst of directe opdrachten aan moeten", punt(c, "W3")["status"] == "vraag" and "wa_opdrachten" in c["vragen"], punt(c, "W3"))
+w(env, "noteer", "antwoord.wa_opdrachten", "true", "--ini", "RP")
+r = w(lokaal, "doe", "W3", "--ini", "RP")
+check("W3 vraagt tools 2.29", any("2.29 of later" in x for x in r["uit"]), r["uit"])
+inst_d = json.loads(inst.read_text(encoding="utf-8"))
+inst_d["plugins"]["tools@e3-shared"] = [{"version": "2.29.0"}]
+inst.write_text(json.dumps(inst_d), encoding="utf-8")
+tc29 = home / ".claude/plugins/cache/e3-shared/tools/2.29.0/skills/whatsapp/scripts"
+tc29.mkdir(parents=True)
+for f in ("wa_live.py", "wa_opdracht.py"):
+    (tc29 / f).write_text("", encoding="utf-8")
+prof = home / ".claude/e3-shared.json"
+prof_voor = prof.read_text(encoding="utf-8") if prof.exists() else None
+r = w(dict(lokaal, E3_TAKEN=json.dumps(alle)), "doe", "W3", "--ini", "RP", "--droog")
+check("W3 droog: schrijft niets, noemt de herstart van WhatsApp-live",
+      "zou schrijven: ~/.claude/e3-shared.json (whatsapp_opdrachten aan)" in r["uit"] and "zou herstarten: E3 WhatsApp-live RP" in r["uit"]
+      and (prof.read_text(encoding="utf-8") if prof.exists() else None) == prof_voor, r["uit"])
+r = w(dict(lokaal, E3_TAKEN=json.dumps(alle)), "doe", "W3", "--ini", "RP")
+check("W3 zet de opt-in aan", json.load(open(prof, encoding="utf-8")).get("whatsapp_opdrachten") is True, r["uit"])
+check("W3 ok na de opt-in", punt(w(lokaal, "controleer", "--ini", "RP"), "W3")["status"] == "ok")
+check("W3 tweede keer overgeslagen", w(lokaal, "doe", "W3", "--ini", "RP")["uit"][0].startswith("klopt al"))
 
 c = w(env, "controleer", "--ini", "RP")
 check("P1 zonder token: nog niet aangemeld", punt(c, "P1")["status"] == "fout" and "nog niet aangemeld" in punt(c, "P1")["detail"], punt(c, "P1")["detail"])
