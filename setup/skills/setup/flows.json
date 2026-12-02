@@ -408,9 +408,9 @@
       "titel": "Ontvanger van de E3 Daily-mail",
       "soort": "beheerder",
       "geldt": "altijd",
-      "controle": "De wizard kan dit niet zien: de initialen staan in de Script Property DAILY_ONTVANGERS van E3CRM op tools@. Wie het zette, noteert het met noteer daily_ontvanger.",
+      "controle": "De wizard kan dit niet zien: de Script Property DAILY_ONTVANGERS van E3CRM op tools@. Staat ze op *, dan is iedereen met een fiche (A7) ontvanger en is er per persoon niets meer te doen. Wie ze zette, noteert het met noteer daily_ontvanger.",
       "noteer": "daily_ontvanger",
-      "gebruiker": "Zet {INI} in de Script Property DAILY_ONTVANGERS van E3CRM (Apps Script › Projectinstellingen), gescheiden door ;.",
+      "gebruiker": "Eenmalig, door tools@: zet de Script Property DAILY_ONTVANGERS van E3CRM (Apps Script › Projectinstellingen) op * (iedereen met initialen en werkadres op de fiche). Staat ze al op *, dan is {INI} ontvanger zodra A7 ok is. Zolang ze een lijst initialen bevat, voeg {INI} toe, gescheiden door ;.",
       "wie": "tools@"
     },
     {
@@ -572,8 +572,8 @@
         "D2"
       ],
       "vrijgave": "dicht",
-      "reden": "De E3 Daily-pagina en de mail van 8u staan nog niet live in E3CRM.",
-      "test": "De E3CRM-fiche heeft initialen en werkadres; na de eerste werkdag om 8u een mail 'E3 Daily' van tools@ in je inbox (Gmail, enkel de onderwerpregel)."
+      "reden": "De E3 Daily-pagina en de mail van 6u staan nog niet live in E3CRM.",
+      "test": "De E3CRM-fiche heeft initialen en werkadres; na de eerste werkdag om 6u een mail 'E3 Daily' van tools@ in je inbox (Gmail, enkel de onderwerpregel)."
     },
     {
       "id": "retro",

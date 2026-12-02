@@ -2,10 +2,10 @@
 name: setup
 description: Sluit een nieuwe collega van Equals Three aan op het AI-framework Finance, zonder hulp van iemand anders, in Claude Code in de desktop-app, ook op een pc die net uit de doos komt (eerst start.ps1 uit de repo e3-setup, dan deze skill). Controleert programma's, GitHub, laptop, Claude Code op het Team-plan, plugins uit de marketplaces op GitHub, teaminstructies, connectors en rechten, zet per bron (mail, agenda, Granola, Plaud, Geluidsrecorder, memo's, WhatsApp, foto's, bijlagen, links, publieke bronnen, E3 Daily, ochtendbriefing, retro) zelf klaar wat kan, toont wat enkel de persoon kan doen als één korte stap tegelijk, test elke flow en eindigt met een rapport per flow. Herneembaar - een tweede keer starten slaat over wat al klopt. Met --droog toont hij enkel wat hij zou doen. Triggert op "/setup", "/setup:setup", "/tools:setup", "zet mij op", "sluit mij aan", "onboarding", "setup-wizard", "nieuwe collega aansluiten", "werkt mijn dossync", "wat werkt er bij mij niet".
 metadata:
-  version: "2.5.0"
+  version: "2.5.1"
 ---
 
-# /setup:setup (v2.5.0)
+# /setup:setup (v2.5.1)
 
 Eén wizard voor elke collega die aansluit, ook de eerste dag. Iedereen werkt in Claude Code in de desktop-app (niet in Cowork of chat) en alles loopt via deze wizard: hij controleert en installeert, de persoon doet enkel wat alleen een mens kan. De persoon onthoudt geen procedure en leest geen handleiding: jij doet het werk, hij of zij doet enkel wat alleen een mens kan (een login, een toestemming, iets op de gsm), telkens één stap.
 
@@ -148,7 +148,7 @@ Kijk daarna zelf na dat de routine bestaat (naam, schema, repository), doe Run n
 
 **K1 Publieke bronnen (flow 12).** Nakijken met `controleer`. OpenTheBox en Bizzy lopen op een gedeelde login van tools@: noem dat, vraag niets.
 
-**E3 Daily.** De fiche uit A7 is de aanmelding. De mail van 8u vraagt daarnaast de initialen in `DAILY_ONTVANGERS` (stap D2): dat kan enkel tools@ zetten, de wizard toont het als stap voor tools@ en test het niet. Zolang de flow dicht is, staat in het rapport "nog niet live". Is ze vrij: test met Gmail `search_threads` op `from:tools@equalsthree.be subject:"E3 Daily" newer_than:3d`, enkel het aantal.
+**E3 Daily.** De fiche uit A7 is de aanmelding. De mail van 6u gaat naar wie in de Script Property `DAILY_ONTVANGERS` staat (stap D2). Staat ze op `*` (sinds 2/12 mogelijk), dan is iedereen met initialen en werkadres op de fiche ontvanger en hoeft er per nieuwe collega niets meer gezet; zolang ze een lijst initialen bevat, moet tools@ de nieuwe collega toevoegen. Dat kan enkel tools@ zetten: de wizard toont het als stap voor tools@ en test het niet. Zolang de flow dicht is, staat in het rapport "nog niet live". Is ze vrij: test met Gmail `search_threads` op `from:tools@equalsthree.be subject:"E3 Daily" newer_than:3d`, enkel het aantal.
 
 Noteer elke test met `<W> noteer test.<flow> ok=true|false "detail=<één zin>" --ini <INI>`.
 
