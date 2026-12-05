@@ -349,17 +349,6 @@
       "wie": "wizard"
     },
     {
-      "id": "W3",
-      "flow": "07",
-      "titel": "Directe opdrachten uit WhatsApp (opt-in)",
-      "soort": "pc",
-      "geldt": "wa_opdrachten",
-      "controle": "wa_opdrachten",
-      "actie": "Zet \"whatsapp_opdrachten\": true in ~/.claude/e3-shared.json en herstart WhatsApp-live. Daarna filtert de live-lezer na elk item zonder model (één woord, emoji, media zonder tekst; eigen beloftes tellen mee) en geeft wat overblijft per ronde aan Haiku via claude -p op het eigen abonnement (wa_opdracht.py, eigen proces). Een opdracht geeft meteen een pop-up: Start sessie (een sessie in de Claude desktop-app, in E3 - Finance met de klantendrive erbij, maakt een concept en verstuurt nooit), Later (een uur) of Negeer. Vereist W1 ok, tools 2.29 en de claude-CLI aangemeld op het werkadres.",
-      "gebruiker": "Krijg je rechtsonder een kaart 'WhatsApp · opdracht', kies dan Start sessie, Later of Negeer. Start sessie opent een sessie in de Claude desktop-app met de opdracht klaar; vraagt de app de eerste keer of je de map vertrouwt, kies dan ja. De sessie maakt enkel een concept; versturen doe je zelf.",
-      "wie": "wizard"
-    },
-    {
       "id": "F1",
       "flow": "09",
       "titel": "Foto vanaf de gsm",
@@ -505,8 +494,7 @@
       "naam": "WhatsApp",
       "stappen": [
         "W1",
-        "W2",
-        "W3"
+        "W2"
       ],
       "vrijgave": "proef",
       "test": "Lezer gekoppeld en de werkchats op naar brain in E3 PlusOne; 'E3 WhatsApp-live {INI}' draait en wa_live.py eenmaal --ini {INI} --droog geeft per chat met nieuwe berichten een item; per bericht komt meteen een item in de persoonlijke inbox (E3 Inbox, A15) en er staat geen oude WhatsApp-sweep meer.",

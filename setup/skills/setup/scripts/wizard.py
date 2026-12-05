@@ -169,7 +169,7 @@ def persoon(m, ini, st):
     acc = dic(st.get("account"))
     if acc.get("mail"):
         p["mail"] = acc["mail"]
-    for k in ("toestel", "granola", "plaud", "opnemen", "whatsapp", "wa_opdrachten", "rol", "eigenaar"):
+    for k in ("toestel", "granola", "plaud", "opnemen", "whatsapp", "rol", "eigenaar"):
         if k in st.get("antwoord", {}):
             p[k] = st["antwoord"][k]
     zetel = dic(st.get("claude_code")).get("zetel")
@@ -207,8 +207,6 @@ def geldt(stap, p):
         return True
     if g in ("granola", "plaud", "opnemen", "whatsapp"):
         return p.get(g)          # True, False of None (nog te vragen)
-    if g == "wa_opdrachten":     # W3: enkel wie WhatsApp laat meelezen; opt-in
-        return False if p.get("whatsapp") is False else p.get("wa_opdrachten")
     if g == "plaud_ketting":     # P1: op elke laptop in de Plaud-ketting uit Dossync › regels.json
         return bool(p.get("plaud_ketting"))
     if g == "eigenaar":
@@ -1404,8 +1402,7 @@ def verwerker_kent(adres):
 
 PC = {"programmas": c_programmas, "github": c_github, "mappen": c_mappen, "teaminstructies": c_teaminstructies, "e3crm": c_e3crm, "sleutel": c_sleutel, "laptop": c_laptop, "plugins": c_plugins, "rechten": c_rechten, "profiel": c_profiel, "webapp": c_webapp,
       "bijlagen": c_bijlagen, "transcript": c_transcript, "whatsapp": c_whatsapp, "publiek": c_publiek, "plaud": c_plaud, "gezondheid": c_gezondheid,
-      "wachtrij_oud": c_wachtrij_oud, "inbox": lambda *a: c_inbox(*a),   # c_inbox staat verderop bij A15
-      "wa_opdrachten": lambda *a: c_wa_opdrachten(*a)}                    # verderop bij W3
+      "wachtrij_oud": c_wachtrij_oud, "inbox": lambda *a: c_inbox(*a)}   # c_inbox staat verderop bij A15
 
 
 def c_notitie(stap, st):
@@ -1480,7 +1477,7 @@ def controleer(m, ini, andere_pc=False):
             punt.update(status=status, detail=detail)
         punten.append(punt)
     volgende = next((x for x in punten if x["status"] in ("fout", "open", "vraag")), None)
-    return {"ini": ini, "config": m.get("config_gevonden"), "persoon": {k: p.get(k) for k in ("naam", "mail", "rol", "toestel", "granola", "plaud_ketting", "opnemen", "whatsapp", "wa_opdrachten", "dossync_uren", "eigenaar", "zetel")},
+    return {"ini": ini, "config": m.get("config_gevonden"), "persoon": {k: p.get(k) for k in ("naam", "mail", "rol", "toestel", "granola", "plaud_ketting", "opnemen", "whatsapp", "dossync_uren", "eigenaar", "zetel")},
             "vragen": sorted(vragen), "punten": punten, "volgende": volgende and volgende["id"],
             "andere_pc": andere_pc, "tijd": NU.isoformat(timespec="minutes")}
 
@@ -2157,50 +2154,11 @@ def a_inbox(m, ini, p, st, droog):
     return uit
 
 
-# ---------- W3 directe opdrachten uit WhatsApp (30/11, opt-in): wa_opdracht.py, Haiku via claude -p ----------
-# Na elk item filtert WhatsApp-live zonder model; wat een opdracht kan zijn, gaat per ronde in één triage met Haiku
-# (claude -p op het eigen abonnement, geen API-sleutel) en geeft een pop-up: Start sessie, Later, Negeer. Aan met
-# "whatsapp_opdrachten": true in ~/.claude/e3-shared.json; WhatsApp-live leest dat bij de start, dus herstarten.
-WA_OPDRACHT_MIN = (2, 29)
-
-
-def wa_opdracht_script():
-    sk = whatsapp_skill()
-    return sk / "scripts" / "wa_opdracht.py" if sk and (sk / "scripts" / "wa_opdracht.py").is_file() else None
-
-
-def c_wa_opdrachten(m, ini, p, st):
-    """W3 klopt = wa_opdracht.py aanwezig (tools 2.29) en de opt-in aan in e3-shared.json. De aanmelding van claude -p
-    kijkt doe W3 na (en R2 voor de wachter), niet elke controle: claude auth status duurt te lang."""
-    if not wa_opdracht_script():
-        return False, "wa_opdracht.py niet gevonden: eerst A3 (tools 2.29 of later)"
-    aan = bool((lees_json(PROFIEL, {}) or {}).get("whatsapp_opdrachten"))
-    return aan, "staat aan in e3-shared.json" if aan else "staat nog niet aan (doe W3)"
-
-
-def a_wa_opdrachten(m, ini, p, st, droog):
-    """W3: zet whatsapp_opdrachten aan in e3-shared.json en herstart WhatsApp-live. Vereist W1 ok, tools 2.29 en
-    claude -p aangemeld op het werkadres (de triage draait op het eigen abonnement)."""
-    if not dic(st.get("whatsapp")).get("ok"):
-        return ["lezer nog niet gekoppeld: eerst W1"]
-    nodig = te_oud({"tools": WA_OPDRACHT_MIN})
-    if not wa_opdracht_script() and not nodig:
-        nodig.append("wa_opdracht.py niet gevonden: eerst A3 (tools 2.29 of later)")
-    nodig += claude_vereiste(p, "de triage van WhatsApp-opdrachten")
-    if nodig:
-        return nodig
-    prof = lees_json(PROFIEL, {}) or {}
-    if prof.get("whatsapp_opdrachten"):
-        return ["staat al aan"]
-    uit = [schrijf_json(PROFIEL, dict(prof, whatsapp_opdrachten=True), droog, "~/.claude/e3-shared.json (whatsapp_opdrachten aan)")]
-    return uit + herstart_taken(m, ini, droog, ("whatsapp-live",))
-
-
 INPLANNEN = False
 JA = False
 
 ACTIES = {"A0": a_programmas, "A14": a_mappen, "A9": a_teaminstructies, "A7": a_e3crm, "A10": a_sleutel, "A11": a_sleutel_cloud, "A2": a_laptop, "A3": a_plugins, "A5": a_rechten, "A6": a_profiel, "R1": a_transcript,
-          "W1": a_whatsapp, "W2": a_whatsapp_live, "W3": a_wa_opdrachten, "P1": a_plaud, "R2": a_opnames, "V1": a_run, "G1": a_opnames, "B2": a_verhuis, "A15": a_inbox}
+          "W1": a_whatsapp, "W2": a_whatsapp_live, "P1": a_plaud, "R2": a_opnames, "V1": a_run, "G1": a_opnames, "B2": a_verhuis, "A15": a_inbox}
 
 
 def doe(m, ini, stap_id, droog):
@@ -2408,10 +2366,7 @@ def rapport(m, ini, droog, andere_pc, uit):
         md.append(f"| {label(r)} | {TEKEN[r['status']]} {WOORD[r['status']]} | {r['uitslag']} | {', '.join(wie) or '-'} |")
     vragen = {"toestel": "iPhone of Android?", "granola": "Neem je online meetings op met Granola?",
               "opnemen": "Neem je gesprekken aan tafel op met de laptop?",
-              "whatsapp": "Wil je werkchats uit WhatsApp laten meelezen?",
-              "wa_opdrachten": ("Wil je een pop-up als iemand je op WhatsApp een opdracht geeft, met een knop die meteen een "
-                                "Claude-sessie start voor een concept? Haiku leest daarvoor de nieuwe berichten mee via je eigen "
-                                "Claude-abonnement; er wordt nooit iets verstuurd.")}
+              "whatsapp": "Wil je werkchats uit WhatsApp laten meelezen?"}
     zelf = [f"Vraag: {vragen.get(v, v)}" for v in c["vragen"]]
     for x in c["punten"]:
         if x["gebruiker"] and x["wie"] not in ("beheerder", "tools@") and x["status"] in ("fout", "open", "op-laptop", "vraag"):
