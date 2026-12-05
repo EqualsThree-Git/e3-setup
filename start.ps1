@@ -2,7 +2,7 @@
 E3 setup, stap 0. Zet een kale Windows-pc klaar voor de setup-wizard, zonder Claude.
 
     Een regel in PowerShell:
-    irm https://raw.githubusercontent.com/EqualsThree-Git/e3-setup/main/start.ps1 | iex
+    irm https://raw.githubusercontent.com/R0y4lll/e3-setup/main/start.ps1 | iex
 
 Installeert wat ontbreekt (Python, Git, Node, GitHub CLI, Claude Code, de Claude-app, Google Drive voor desktop),
 laat de gebruiker aanmelden bij GitHub, zet de E3-marketplaces en -plugins klaar en opent de checklist.
@@ -21,7 +21,7 @@ $ProgressPreference = "SilentlyContinue"
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-$Org = "EqualsThree-Git"
+$Org = "R0y4lll"
 $Markten = [ordered]@{ "e3-setup" = "$Org/e3-setup"; "e3-shared" = "$Org/e3-finance-skills"; "e3-dossync" = "$Org/e3-dossync" }
 $Plugins = @("setup@e3-setup", "tools@e3-shared", "deliverables@e3-shared", "dossync@e3-dossync")
 $PriveRepos = @("$Org/e3-finance-skills", "$Org/e3-dossync")

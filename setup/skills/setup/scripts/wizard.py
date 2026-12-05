@@ -610,7 +610,7 @@ DIENST_STANDAARD = {   # enkel als dienstregeling.json niet zichtbaar is (nog ge
     "wachter": {"naam": "E3 Dossync opnames wachter <INI>",
                 "wanneer": "bij het aanmelden, elke 20 s; elk uur de uurrun met Granola (8u tot 21u); Plaud-lijst om de 5 min"},
     "run": {"naam": "E3 run <INI>", "wanneer": "07:30, 10:30, 12:30, 15:30 en 17:30 op werkdagen",
-            "connectors": ["Google Drive"], "repository": "EqualsThree-Git/e3-dossync", "model": "Sonnet"},
+            "connectors": ["Google Drive"], "repository": "R0y4lll/e3-dossync", "model": "Sonnet"},
     "whatsapp-live": {"naam": "E3 WhatsApp-live <INI>",
                       "wanneer": "bij het aanmelden, bij elk nieuw bericht, vangnet elke minuut; item meteen (per chat per ronde)"},
     "ochtend": {"naam": "E3 ochtend <INI>", "wanneer": "05:00 de mailrun, 05:30 de briefing, op werkdagen"},
@@ -988,7 +988,7 @@ def c_publiek(m, ini, p, st):
 
 # ---------- programma's, GitHub en mappen (sinds de wizard een eigen repo is) ----------
 
-ORG = "EqualsThree-Git"
+ORG = "R0y4lll"
 PRIVE_REPOS = [f"{ORG}/e3-finance-skills", f"{ORG}/e3-dossync"]
 
 
@@ -1506,8 +1506,8 @@ def a_laptop(m, ini, p, st, droog):
     return uit or ["niets te doen"]
 
 
-# De skills komen uit de marketplaces op GitHub (EqualsThree-Git); de oude chat-skills (zips) worden niet meer geïnstalleerd.
-MARKTEN = {"e3-setup": "EqualsThree-Git/e3-setup", "e3-shared": "EqualsThree-Git/e3-finance-skills", "e3-dossync": "EqualsThree-Git/e3-dossync"}
+# De skills komen uit de marketplaces op GitHub (R0y4lll; EqualsThree-Git is medewerker); de oude chat-skills (zips) worden niet meer geïnstalleerd.
+MARKTEN = {"e3-setup": "R0y4lll/e3-setup", "e3-shared": "R0y4lll/e3-finance-skills", "e3-dossync": "R0y4lll/e3-dossync"}
 MARKT_PLUGIN = {"setup": "e3-setup", "tools": "e3-shared", "deliverables": "e3-shared", "dossync": "e3-dossync"}
 
 
@@ -1978,7 +1978,7 @@ def run_instellingen(m, ini, p, st):
     """De exacte instellingen van de cloudtaak 'E3 run <INI>' (dienstregeling, ritme 2), zoals Claude ze aan de gebruiker toont."""
     d = dienst(m, "run")
     u = uren(m, "run")
-    return {"naam": taaknaam(m, "run", ini), "repository": d.get("repository") or "EqualsThree-Git/e3-dossync",
+    return {"naam": taaknaam(m, "run", ini), "repository": d.get("repository") or "R0y4lll/e3-dossync",
             "connectors": d.get("connectors") or ["Google Drive"],
             "omgeving": dic(st.get("sleutel_cloud")).get("omgeving") or "de persoonlijke omgeving uit A11 (E3CRM-cloudsleutel)",
             "model": d.get("model") or "Sonnet", "dagen": "werkdagen (maandag tot vrijdag)",

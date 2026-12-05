@@ -52,7 +52,7 @@ def opzet():
     (dos / "regels.json").write_text(json.dumps({"plaud": {"vrager": "RP"}, "taak_opnemen": {"ketting": ["SVL", "RP"]}}), encoding="utf-8")
     (dos / "dienstregeling.json").write_text(json.dumps({"taken": [
         {"id": "run", "naam": "E3 run <INI>", "wanneer": "07:30, 10:30, 12:30, 15:30 en 17:30 op werkdagen", "cron": "30 6,9,11,14,16 * * 1-5",
-         "connectors": ["Google Drive"], "repository": "EqualsThree-Git/e3-dossync", "model": "Sonnet"},
+         "connectors": ["Google Drive"], "repository": "R0y4lll/e3-dossync", "model": "Sonnet"},
         {"id": "ochtend", "naam": "E3 ochtend <INI>", "wanneer": "05:00 de mailrun, 05:30 de briefing, op werkdagen", "cron": "0 4 * * 1-5"},
         {"id": "mailrun", "naam": "E3 Dossync mailrun <INI>", "wanneer": "12:00 en 16:00 op werkdagen (05:00 zit in E3 ochtend)",
          "cron_samen": "0 4,11,15 * * 1-5 (één routine voor 5u, 12u en 16u zolang de briefing er niet in zit)"}]}), encoding="utf-8")
@@ -303,7 +303,7 @@ volledig = inst.read_text(encoding="utf-8")
 inst.write_text(json.dumps({"version": 2, "plugins": {"tools@e3-shared": [{"version": "2.19.0"}]}}), encoding="utf-8")
 r = w(env, "doe", "A3", "--ini", "JDS", "--droog")
 check("A3 voegt de marketplaces op GitHub toe en installeert daaruit",
-      "zou draaien: claude plugin marketplace add EqualsThree-Git/e3-finance-skills" in r["uit"] and "zou draaien: claude plugin marketplace add EqualsThree-Git/e3-dossync" in r["uit"]
+      "zou draaien: claude plugin marketplace add R0y4lll/e3-finance-skills" in r["uit"] and "zou draaien: claude plugin marketplace add R0y4lll/e3-dossync" in r["uit"]
       and "zou draaien: claude plugin install dossync@e3-dossync" in r["uit"] and "zou draaien: claude plugin install deliverables@e3-shared" in r["uit"]
       and not any("install tools" in x for x in r["uit"]), r["uit"])
 inst.write_text(volledig, encoding="utf-8")
@@ -420,7 +420,7 @@ check("R2 noemt plan-opnames.ps1, -Sinds, de gsm-map, 10 s, claude -p en de loka
       all(x in punt(c, "R2")["actie"] for x in ("plan-opnames.ps1", "-Sinds", "gsm-map", "10 s", "claude -p", "E3 Inbox")), punt(c, "R2")["actie"])
 v1 = punt(c, "V1")["actie"]
 check("V1 is een cloudtaak met de instellingen en de exacte prompt", all(x in v1 for x in (
-    "Cloudtaak op claude.ai", "'E3 run RP'", "EqualsThree-Git/e3-dossync", "enkel de connector Google Drive", "model Sonnet",
+    "Cloudtaak op claude.ai", "'E3 run RP'", "R0y4lll/e3-dossync", "enkel de connector Google Drive", "model Sonnet",
     "7u30, 10u30, 12u30, 15u30 en 17u30", "cron 30 6,9,11,14,16 * * 1-5", "UTC", "zomer",
     "E3 run voor RP. Initialen: RP. Mailadres: rik@equalsthree.be. Dit is een echte run.",
     "Lees dossync/skills/verwerker/CLOUD.md en volg het stap voor stap, met SKILL.md in dezelfde map voor alles wat daar niet anders staat.",
@@ -494,7 +494,7 @@ voor = foto(t)
 r = w(env, "doe", "V1", "--ini", "RP", "--droog")
 uit = " | ".join(r["uit"])
 check("V1 droog: instellingen van de cloudtaak uit de dienstregeling", all(x in uit for x in (
-    "naam: E3 run RP", "repository: EqualsThree-Git/e3-dossync", "connectors: Google Drive (enkel die)", "omgeving: Proef-omgeving", "model: Sonnet",
+    "naam: E3 run RP", "repository: R0y4lll/e3-dossync", "connectors: Google Drive (enkel die)", "omgeving: Proef-omgeving", "model: Sonnet",
     "dagen: werkdagen", "uren: 7u30, 10u30, 12u30, 15u30 en 17u30", "cron: 30 6,9,11,14,16 * * 1-5", "E3 run voor RP. Initialen: RP.",
     "ONVOLLEDIG")) and "eerst A1" not in uit and "plan-verwerker" not in uit and "zou" not in uit, uit)
 check("droog schrijft niets", foto(t) == voor)

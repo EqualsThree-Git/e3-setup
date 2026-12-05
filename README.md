@@ -5,7 +5,7 @@ Zet een nieuwe Windows-pc van Equals Three op het AI-framework Finance.
 1. Open PowerShell en plak:
 
    ```powershell
-   irm https://raw.githubusercontent.com/EqualsThree-Git/e3-setup/main/start.ps1 | iex
+   irm https://raw.githubusercontent.com/R0y4lll/e3-setup/main/start.ps1 | iex
    ```
 
    Dat installeert wat ontbreekt, laat je aanmelden bij GitHub, zet de E3-plugins klaar en opent de checklist.

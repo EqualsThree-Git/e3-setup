@@ -3,7 +3,7 @@
   "bijgewerkt": "2026-11-30",
   "uitleg": "Enige plek waar staat wat de wizard aansluit. Een flow die rijp is, zet je hier van 'proef' of 'dicht' op 'vrij'; de wizard zelf verandert dan niet. vrijgave: vrij = alles aansluiten en inplannen, proef = voorbereiden en testen maar geen taak inplannen, dicht = enkel tonen wat ontbreekt. Namen, adressen en de webapp staan niet hier (de repo is publiek) maar in paden.config op de shared drive; de wizard voegt die samen.",
   "domein": "equalsthree.be",
-  "repo_dossync": "EqualsThree-Git/e3-dossync",
+  "repo_dossync": "R0y4lll/e3-dossync",
   "webapp_versie_in_status": false,
   "webapp_versie_uitleg": "Op true zetten zodra webapp 1.12 live is (zet 'versie' in dossync-status.json). Dan geldt bij M1 een lege versie of een versie onder 1.11 als 'open de webapp één keer'. Zolang 1.12 niet live is, schrijft niemand het veld en blijft een lege versie ok.",
   "paden": {
@@ -43,8 +43,8 @@
       "soort": "pc",
       "geldt": "altijd",
       "controle": "github",
-      "actie": "Nakijken of de GitHub CLI aangemeld is en de privérepo's van EqualsThree-Git (e3-finance-skills, e3-dossync) kan lezen; git gebruikt dezelfde aanmelding (gh auth setup-git).",
-      "gebruiker": "Voer in een terminal 'gh auth login --web' uit, druk op Enter, plak de code in de browser en klik Authorize (je eigen GitHub-account; maak er een op github.com als je er geen hebt). Geen toegang tot de repo's: vraag {beheerder} om een uitnodiging van EqualsThree-Git en aanvaard ze in de mail van GitHub.",
+      "actie": "Nakijken of de GitHub CLI aangemeld is en de privérepo's van R0y4lll (e3-finance-skills, e3-dossync) kan lezen; git gebruikt dezelfde aanmelding (gh auth setup-git).",
+      "gebruiker": "Voer in een terminal 'gh auth login --web' uit, druk op Enter, plak de code in de browser en klik Authorize (je eigen GitHub-account; maak er een op github.com als je er geen hebt). Geen toegang tot de repo's: vraag {beheerder} om een uitnodiging van R0y4lll en aanvaard ze in de mail van GitHub.",
       "wie": "jij"
     },
     {
@@ -76,7 +76,7 @@
       "soort": "pc",
       "geldt": "altijd",
       "controle": "plugins",
-      "actie": "De marketplaces e3-shared (EqualsThree-Git/e3-finance-skills) en e3-dossync (EqualsThree-Git/e3-dossync) toevoegen en de plugins tools, deliverables en dossync installeren of bijwerken. De oude chat-skills (zips) en .plugin-bestanden worden niet meer geinstalleerd.",
+      "actie": "De marketplaces e3-shared (R0y4lll/e3-finance-skills) en e3-dossync (R0y4lll/e3-dossync) toevoegen en de plugins tools, deliverables en dossync installeren of bijwerken. De oude chat-skills (zips) en .plugin-bestanden worden niet meer geinstalleerd.",
       "gebruiker": "Typ /plugin in Claude Code en installeer tools, deliverables en dossync uit de marketplaces e3-shared en e3-dossync. Sluit Claude daarna volledig af en open het opnieuw, zodat de nieuwe skills laden.",
       "wie": "jij"
     },
@@ -186,7 +186,7 @@
       "titel": "GitHub op claude.ai",
       "soort": "claude",
       "geldt": "altijd",
-      "controle": "Op claude.ai/code kan de persoon bij een nieuwe taak de repository EqualsThree-Git/e3-dossync en EqualsThree-Git/e3-finance-skills kiezen (de Claude GitHub-app is gekoppeld aan zijn GitHub-account). Nodig voor de cloudtaken. Kijk na met de schedule-skill (lijst van repositories) of laat het de persoon zien. Noteer ok en de repo's.",
+      "controle": "Op claude.ai/code kan de persoon bij een nieuwe taak de repository R0y4lll/e3-dossync en R0y4lll/e3-finance-skills kiezen (de Claude GitHub-app is gekoppeld aan zijn GitHub-account). Nodig voor de cloudtaken. Kijk na met de schedule-skill (lijst van repositories) of laat het de persoon zien. Noteer ok en de repo's.",
       "noteer": "github_cloud",
       "gebruiker": "Open claude.ai/code, kies bij een nieuwe taak de repository en klik 'Connect GitHub'. Meld aan met je eigen GitHub-account en geef de Claude-app toegang. Zie je e3-dossync niet, vraag {beheerder} om de uitnodiging.",
       "wie": "jij"
@@ -219,7 +219,7 @@
       "titel": "Mailrondes in de cloud",
       "soort": "taak",
       "geldt": "altijd",
-      "controle": "Eén routine op claude.ai van de gebruiker zelf (dienstregeling, ritme 3), op werkdagen, Brusselse tijd, repository EqualsThree-Git/e3-dossync, connectors Gmail, Google Calendar en Google Drive op {mail}, omgeving: de persoonlijke omgeving uit A11 (E3CRM-cloudsleutel): '{mailrun}' om {mailrun_uren} (cron {mailrun_cron}; {zomer}): enkel de mailrun. De ochtendronde is sinds 30/11 om 5u (de briefing van 5u30 en E3 Daily van 6u komen erna). Zodra BR1 de briefing toevoegt, neemt '{ochtend}' de ronde van {ochtend_uren} over (cron {ochtend_cron}) en gaat '{mailrun}' naar cron {mailrun_na_cron}. Bestaat '{mailrun}' al met een andere cron, pas ze dan aan na een ja. De eerste run is een proefrun. Oude routines ('Dossync {INI} ochtend', 'Dossync {INI} namiddag', 'Briefing {INI}', een 'E3 ochtend {INI}' of mailrun om 7u) na een ja verwijderen of omzetten. Vereist A13 (GitHub op claude.ai) en A11.",
+      "controle": "Eén routine op claude.ai van de gebruiker zelf (dienstregeling, ritme 3), op werkdagen, Brusselse tijd, repository R0y4lll/e3-dossync, connectors Gmail, Google Calendar en Google Drive op {mail}, omgeving: de persoonlijke omgeving uit A11 (E3CRM-cloudsleutel): '{mailrun}' om {mailrun_uren} (cron {mailrun_cron}; {zomer}): enkel de mailrun. De ochtendronde is sinds 30/11 om 5u (de briefing van 5u30 en E3 Daily van 6u komen erna). Zodra BR1 de briefing toevoegt, neemt '{ochtend}' de ronde van {ochtend_uren} over (cron {ochtend_cron}) en gaat '{mailrun}' naar cron {mailrun_na_cron}. Bestaat '{mailrun}' al met een andere cron, pas ze dan aan na een ja. De eerste run is een proefrun. Oude routines ('Dossync {INI} ochtend', 'Dossync {INI} namiddag', 'Briefing {INI}', een 'E3 ochtend {INI}' of mailrun om 7u) na een ja verwijderen of omzetten. Vereist A13 (GitHub op claude.ai) en A11.",
       "noteer": "taak.dossync",
       "gebruiker": "",
       "wie": "wizard"
@@ -241,7 +241,7 @@
       "titel": "Retro-cloudtaak (eigenaar)",
       "soort": "taak",
       "geldt": "eigenaar",
-      "controle": "Routine 'Retro' op claude.ai van de eigenaar, op de eerste werkdag van de maand om 8u (Brusselse tijd, cron 0 8 1-3 * 1-5; de prompt zegt dat ze niets doet als vandaag niet de eerste werkdag is), repository EqualsThree-Git/e3-finance-skills, connectors Google Drive en E3CRM-toegang. Prompt: 'Voer /tools:retro uit (voorbereiden) voor de vorige maand. Doe niets als vandaag niet de eerste werkdag van de maand is.' Omgeving: de persoonlijke omgeving uit A11 (E3CRM-cloudsleutel). Vereist A13 (GitHub op claude.ai).",
+      "controle": "Routine 'Retro' op claude.ai van de eigenaar, op de eerste werkdag van de maand om 8u (Brusselse tijd, cron 0 8 1-3 * 1-5; de prompt zegt dat ze niets doet als vandaag niet de eerste werkdag is), repository R0y4lll/e3-finance-skills, connectors Google Drive en E3CRM-toegang. Prompt: 'Voer /tools:retro uit (voorbereiden) voor de vorige maand. Doe niets als vandaag niet de eerste werkdag van de maand is.' Omgeving: de persoonlijke omgeving uit A11 (E3CRM-cloudsleutel). Vereist A13 (GitHub op claude.ai).",
       "noteer": "taak.retro",
       "gebruiker": "",
       "wie": "wizard"
