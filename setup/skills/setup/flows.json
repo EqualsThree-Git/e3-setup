@@ -332,8 +332,8 @@
       "soort": "pc",
       "geldt": "whatsapp",
       "controle": "whatsapp",
-      "actie": "Playwright installeren (met de geïnstalleerde Chrome), de lezer koppelen als apart apparaat met een QR-code in het browserpaneel, en wachten tot de lijst Equals Three binnen is",
-      "gebruiker": "Maak in WhatsApp een lijst 'Equals Three' met je werkchats (interne chats, klantchats). Scan daarna de QR-code: WhatsApp > Gekoppelde apparaten > Apparaat koppelen. Geef het nieuwe apparaat de naam 'E3 CRM-lezer - {INI} laptop'.",
+      "actie": "Playwright installeren (met de geïnstalleerde Chrome) en de lezer koppelen als apart apparaat met een QR-code in het browserpaneel (kan ook in E3 PlusOne, tab WhatsApp)",
+      "gebruiker": "Scan de QR-code: WhatsApp > Gekoppelde apparaten > Apparaat koppelen. Geef het nieuwe apparaat de naam 'E3 CRM-lezer - {INI} laptop'. Zet daarna in E3 PlusOne (tab WhatsApp) de schakelaar naar brain aan bij je werkchats (intern en klanten); een chat die uit staat, wordt nooit voor Claude gelezen.",
       "wie": "jij"
     },
     {
@@ -342,7 +342,7 @@
       "titel": "WhatsApp-live",
       "soort": "taak",
       "geldt": "whatsapp",
-      "controle": "Windows-taak 'E3 WhatsApp-live {INI}' (dienstregeling, ritme 1) bij het aanmelden, zonder model, verborgen: pythonw %LOCALAPPDATA%\\E3\\whatsapp-live.py (starter die de nieuwste whatsapp-skill neemt) draait wa_live.py live. Leest de chats in de lijst Equals Three uit het geheugen van WhatsApp Web en opent nooit een chat; een item meteen per bericht (geen uurlijkse items meer) in de persoonlijke inbox (A15). De wachter houdt hem in leven. De sweep (wa_lezer.py sweep, de starter whatsapp-sweep.py en de taak 'E3 WhatsApp-sweep {INI}') is weg: staat ze er nog, dan na een ja verwijderen (`doe W2 --ja`). Vereist W1 ok en tools 2.27.",
+      "controle": "Windows-taak 'E3 WhatsApp-live {INI}' (dienstregeling, ritme 1) bij het aanmelden, zonder model, verborgen: pythonw %LOCALAPPDATA%\\E3\\whatsapp-live.py (starter die de nieuwste whatsapp-skill neemt) draait wa_live.py live. Leest alle chats uit het geheugen van WhatsApp Web naar de lokale database voor E3 PlusOne en opent nooit een chat; enkel een chat op naar brain geeft meteen per bericht een item in de persoonlijke inbox (A15). De wachter houdt hem in leven. De sweep (wa_lezer.py sweep, de starter whatsapp-sweep.py en de taak 'E3 WhatsApp-sweep {INI}') is weg: staat ze er nog, dan na een ja verwijderen (`doe W2 --ja`). Vereist W1 ok en tools 2.27.",
       "noteer": "taak.whatsapp",
       "nakijken": "whatsapp-live",
       "gebruiker": "Laat de laptop aan tijdens kantooruren; WhatsApp-live draait enkel als je aangemeld bent.",
@@ -509,7 +509,7 @@
         "W3"
       ],
       "vrijgave": "proef",
-      "test": "Lezer gekoppeld en lijst Equals Three binnen; 'E3 WhatsApp-live {INI}' draait en wa_live.py eenmaal --ini {INI} --droog geeft per chat met nieuwe berichten een item; per bericht komt meteen een item in de persoonlijke inbox (E3 Inbox, A15) en er staat geen oude WhatsApp-sweep meer.",
+      "test": "Lezer gekoppeld en de werkchats op naar brain in E3 PlusOne; 'E3 WhatsApp-live {INI}' draait en wa_live.py eenmaal --ini {INI} --droog geeft per chat met nieuwe berichten een item; per bericht komt meteen een item in de persoonlijke inbox (E3 Inbox, A15) en er staat geen oude WhatsApp-sweep meer.",
       "reden": "WhatsApp-live vervangt sinds 27/11 de uurlijkse sweep, die sinds 30/11 helemaal weg is; vrij na een week zonder fouten in Dossync › gezondheid."
     },
     {

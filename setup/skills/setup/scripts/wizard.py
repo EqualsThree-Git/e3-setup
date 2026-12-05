@@ -949,7 +949,7 @@ def heeft_playwright():
 
 
 def c_whatsapp(m, ini, p, st):
-    """Lezer klaar = skill aanwezig, Playwright en Chrome op de laptop, profiel gekoppeld en lijst Equals Three binnen.
+    """Lezer klaar = skill aanwezig, Playwright en Chrome op de laptop, profiel gekoppeld (de schakelaar naar brain per chat staat in E3 PlusOne).
     De koppeling zelf wordt niet bij elke controle opnieuw gestart (duurt een minuut): de laatste meting staat in de staat."""
     sk = whatsapp_skill()
     if not sk:
@@ -1732,7 +1732,7 @@ def a_whatsapp(m, ini, p, st, droog):
         try:
             return json.loads(r.stdout.strip().splitlines()[-1])
         except Exception:
-            return {"stand": "fout", "lijst": False}
+            return {"stand": "fout"}
 
     s = meet()
     if s.get("stand") == "qr":
@@ -1740,9 +1740,8 @@ def a_whatsapp(m, ini, p, st, droog):
         r = subprocess.run([sys.executable, str(lezer), "koppel", "--ini", ini], timeout=1800)
         uit.append(f"koppelen: {'ok' if r.returncode == 0 else 'fout ' + str(r.returncode)}")
         s = meet()
-    ok = s.get("stand") == "chats" and s.get("lijst")
-    detail = ("gekoppeld, lijst Equals Three aanwezig" if ok else
-              "gekoppeld, lijst Equals Three nog niet binnen" if s.get("stand") == "chats" else
+    ok = s.get("stand") == "chats"
+    detail = ("gekoppeld; zet de werkchats op naar brain in E3 PlusOne" if ok else
               f"niet gekoppeld ({s.get('stand')})")
     bewaar_staat(ini, {"whatsapp": {"ok": bool(ok), "detail": detail, "datum": NU.date().isoformat()}}, False)
     return uit + [detail]
@@ -1771,8 +1770,8 @@ def wa_live_ps(naam, pythonw, starter):
             "-RestartInterval (New-TimeSpan -Minutes 1) -Hidden; "
             "$p = New-ScheduledTaskPrincipal -UserId \"$env:USERDOMAIN\\$env:USERNAME\" -LogonType Interactive -RunLevel Limited; "
             f"Register-ScheduledTask -TaskName '{q(naam)}' -Action $a -Trigger $t -Settings $s -Principal $p -Force "
-            "-Description 'Equals Three: WhatsApp-live leest de chats in de lijst Equals Three uit het geheugen van WhatsApp Web, "
-            "opent nooit een chat en zet per bericht een item in de persoonlijke inbox (E3_LOKALE_INBOX). Zonder model (dienstregeling, ritme 1).' | Out-Null; "
+            "-Description 'Equals Three: WhatsApp-live leest de chats uit het geheugen van WhatsApp Web voor E3 PlusOne, "
+            "opent nooit een chat en zet per bericht van een chat op naar brain een item in de persoonlijke inbox (E3_LOKALE_INBOX). Zonder model (dienstregeling, ritme 1).' | Out-Null; "
             f"Start-ScheduledTask -TaskName '{q(naam)}'; '{q(naam)}: ' + [string](Get-ScheduledTask -TaskName '{q(naam)}').State")
 
 
@@ -1838,7 +1837,7 @@ def a_whatsapp_live(m, ini, p, st, droog):
             return al_ingepland(ini, st, "whatsapp", detail, droog) + uit
         return uit
     if not dic(st.get("whatsapp")).get("ok"):
-        return ["lezer nog niet gekoppeld of lijst Equals Three ontbreekt: eerst W1"]
+        return ["lezer nog niet gekoppeld: eerst W1"]
     sk = whatsapp_skill()
     nodig = te_oud({"tools": DIENST_MIN["tools"]})
     if not sk or not (sk / "scripts" / "wa_live.py").is_file():
